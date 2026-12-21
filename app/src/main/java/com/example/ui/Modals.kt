@@ -189,6 +189,13 @@ fun GameModals(vm: GameViewModel) {
                         modifier = Modifier.testTag("settings_audio_button")
                     ) { vm.toggleAudio() }
 
+                    KeyValRow("Auto Aim", if (s.meta.autoAim) "ON" else "OFF")
+                    CyberButton(
+                        text = "AUTO AIM: ${if (s.meta.autoAim) "ON" else "OFF"}",
+                        tone = if (s.meta.autoAim) ButtonTone.GREEN else ButtonTone.RED,
+                        modifier = Modifier.testTag("settings_auto_aim_button")
+                    ) { vm.toggleAutoAim() }
+
                     KeyValRow("Godmode (400 Systems)", if (s.meta.godmode) "ON" else "OFF")
                     CyberButton(
                         text = "GODMODE: ${if (s.meta.godmode) "ON" else "OFF"}",
