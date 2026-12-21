@@ -99,6 +99,18 @@ class CoreSystemsTest {
     }
 
     @Test
+    fun weaponModsAreCraftedOnceAndUseWeaponSlots() {
+        val state = GameState()
+        state.hero.weapons.add(WeaponInstance("test-rifle", "rifle", "Pulse Rifle"))
+        state.idle.resources.raw = 40.0
+
+        assertTrue(BuildSystem.addWeaponMod(state, 0, "multishot"))
+        assertFalse(BuildSystem.addWeaponMod(state, 0, "multishot"))
+        assertEquals(listOf("multishot"), state.hero.weapons[0].mods)
+        assertEquals(20.0, state.idle.resources.raw, 0.000000001)
+    }
+
+    @Test
     fun gemCraftingConsumesRawResourcesAndRespectsSixGemLimit() {
         val state = GameState()
         state.idle.resources.raw = 180.0
