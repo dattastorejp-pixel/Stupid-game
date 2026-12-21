@@ -37,6 +37,29 @@ class CoreSystemsTest {
     }
 
     @Test
+    fun higherPrestigeLayersRequireNewLowerTierProgress() {
+        val state = GameState()
+        val prestige = state.progression.prestige
+
+        prestige.collapses = 2
+        assertTrue(PrestigeSystem.canPrestige(state, "override"))
+        prestige.overrides = 1
+        assertTrue(!PrestigeSystem.canPrestige(state, "override"))
+        prestige.collapses = 4
+        assertTrue(PrestigeSystem.canPrestige(state, "override"))
+
+        prestige.ascensions = 1
+        assertTrue(!PrestigeSystem.canPrestige(state, "ascend"))
+        prestige.overrides = 2
+        assertTrue(PrestigeSystem.canPrestige(state, "ascend"))
+
+        prestige.exaltations = 1
+        assertTrue(!PrestigeSystem.canPrestige(state, "exalt"))
+        prestige.ascensions = 2
+        assertTrue(PrestigeSystem.canPrestige(state, "exalt"))
+    }
+
+    @Test
     fun enemyKillEmitsExactlyOneKillEvent() {
         val state = GameState(run = RunState())
         val enemy = Enemy().apply {
