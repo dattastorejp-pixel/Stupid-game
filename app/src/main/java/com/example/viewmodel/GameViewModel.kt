@@ -395,6 +395,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleActiveCompanion(uidStr: String) {
+        if (state.companions.roster.none { it.uid == uidStr }) return
         val active = state.companions.active
         if (uidStr in active) active.remove(uidStr)
         else if (active.size < 3) active.add(uidStr)
