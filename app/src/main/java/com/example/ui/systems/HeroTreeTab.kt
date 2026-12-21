@@ -24,9 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -535,6 +537,7 @@ private fun PassiveTreeCanvas(vm: GameViewModel, refreshVersion: Long) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(300.dp)
+                .clip(RoundedCornerShape(4.dp))
                 .background(VoidBlack, RoundedCornerShape(4.dp))
                 .border(1.dp, BorderBlue, RoundedCornerShape(4.dp))
                 .testTag("passive_tree_canvas")
@@ -553,6 +556,7 @@ private fun PassiveTreeCanvas(vm: GameViewModel, refreshVersion: Long) {
                     detectTapGestures { offset ->
                         val sx = size.width / 960f
                         val sy = size.height / 640f
+                        val hitRadiusPx = 26.dp.toPx().toDouble()
                         val nearest = PASSIVE_TREE.nodes
                             .map { node ->
                                 val x = node.x.toFloat() * sx * zoom + pan.x
@@ -560,54 +564,56 @@ private fun PassiveTreeCanvas(vm: GameViewModel, refreshVersion: Long) {
                                 node to hypot((x - offset.x).toDouble(), (y - offset.y).toDouble())
                             }
                             .minByOrNull { it.second }
-                        if (nearest != null && nearest.second <= 24.0) {
+                        if (nearest != null && nearest.second <= hitRadiusPx) {
                             selectedId = nearest.first.id
                         }
                     }
                 }
         ) {
             if (refreshVersion < 0L) return@Canvas
-            drawRect(VoidBlack)
-            val sx = size.width / 960f
-            val sy = size.height / 640f
+            clipRect {
+                drawRect(VoidBlack)
+                val sx = size.width / 960f
+                val sy = size.height / 640f
 
-            for ((a, b) in PASSIVE_TREE.edges) {
-                val na = PASSIVE_TREE.nodeById[a] ?: continue
-                val nb = PASSIVE_TREE.nodeById[b] ?: continue
-                val active = a in allocated && b in allocated
-                drawLine(
-                    color = if (active) ElectricCyan else BorderBlue,
-                    start = Offset(na.x.toFloat() * sx * zoom + pan.x, na.y.toFloat() * sy * zoom + pan.y),
-                    end = Offset(nb.x.toFloat() * sx * zoom + pan.x, nb.y.toFloat() * sy * zoom + pan.y),
-                    strokeWidth = (if (active) 2.6f else 1.2f) * zoom.coerceAtLeast(0.8f)
-                )
-            }
-            for (node in PASSIVE_TREE.nodes) {
-                val isAllocated = node.id in allocated
-                val isSelected = node.id == selectedId
-                val fill = when {
-                    isAllocated -> AcidLime
-                    node.type == "keystone" -> SpectralViolet
-                    node.type == "cluster" -> BrightSlate
-                    else -> AshSlate
+                for ((a, b) in PASSIVE_TREE.edges) {
+                    val na = PASSIVE_TREE.nodeById[a] ?: continue
+                    val nb = PASSIVE_TREE.nodeById[b] ?: continue
+                    val active = a in allocated && b in allocated
+                    drawLine(
+                        color = if (active) ElectricCyan else BorderBlue,
+                        start = Offset(na.x.toFloat() * sx * zoom + pan.x, na.y.toFloat() * sy * zoom + pan.y),
+                        end = Offset(nb.x.toFloat() * sx * zoom + pan.x, nb.y.toFloat() * sy * zoom + pan.y),
+                        strokeWidth = (if (active) 2.6f else 1.2f) * zoom.coerceAtLeast(0.8f)
+                    )
                 }
-                val baseRadius = when (node.type) {
-                    "start" -> 11f
-                    "keystone" -> 9f
-                    "cluster" -> 7f
-                    else -> 5f
+                for (node in PASSIVE_TREE.nodes) {
+                    val isAllocated = node.id in allocated
+                    val isSelected = node.id == selectedId
+                    val fill = when {
+                        isAllocated -> AcidLime
+                        node.type == "keystone" -> SpectralViolet
+                        node.type == "cluster" -> BrightSlate
+                        else -> AshSlate
+                    }
+                    val baseRadius = when (node.type) {
+                        "start" -> 11f
+                        "keystone" -> 9f
+                        "cluster" -> 7f
+                        else -> 5f
+                    }
+                    val center = Offset(
+                        node.x.toFloat() * sx * zoom + pan.x,
+                        node.y.toFloat() * sy * zoom + pan.y
+                    )
+                    drawCircle(fill, radius = baseRadius * zoom, center = center)
+                    drawCircle(
+                        color = if (isSelected) BoneWhite else if (isAllocated) AcidLime else BrightSlate,
+                        radius = (baseRadius + if (isSelected) 4f else 1.5f) * zoom,
+                        center = center,
+                        style = Stroke(width = (if (isSelected) 2.5f else 1.2f) * zoom.coerceAtLeast(0.8f))
+                    )
                 }
-                val center = Offset(
-                    node.x.toFloat() * sx * zoom + pan.x,
-                    node.y.toFloat() * sy * zoom + pan.y
-                )
-                drawCircle(fill, radius = baseRadius * zoom, center = center)
-                drawCircle(
-                    color = if (isSelected) BoneWhite else if (isAllocated) AcidLime else BrightSlate,
-                    radius = (baseRadius + if (isSelected) 4f else 1.5f) * zoom,
-                    center = center,
-                    style = Stroke(width = (if (isSelected) 2.5f else 1.2f) * zoom.coerceAtLeast(0.8f))
-                )
             }
         }
         Row(
