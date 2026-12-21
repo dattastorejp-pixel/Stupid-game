@@ -150,8 +150,8 @@ private fun buildPassiveTree(): PassiveTreeData {
                 )
                 edges.add(cid to kid)
             }
-            if (clusterIdx > 0 && clusterIdx % 2 == 0) {
-                edges.add("c${clusterIdx - 2}" to cid)
+            if (i > 0) {
+                edges.add("c${clusterIdx - 1}" to cid)
             }
             clusterIdx++
         }
