@@ -125,7 +125,9 @@ private fun buildPassiveTree(): PassiveTreeData {
                         "ATKSPD" -> "+8% attack speed"
                         "MULTISHOT" -> "+1 projectile"
                         "PIERCE" -> "+1 projectile pierce"
-                        "FIRE" -> "+25% fire damage"\n                        "ICE" -> "+25% ice damage"\n                        "LIGHTNING" -> "+25% lightning damage"
+                        "FIRE" -> "+25% fire damage"
+                        "ICE" -> "+25% ice damage"
+                        "LIGHTNING" -> "+25% lightning damage"
                         "CHAIN" -> "+1 lightning chain target"
                         else -> "+1 bounce target"
                     },
@@ -152,7 +154,9 @@ private fun buildPassiveTree(): PassiveTreeData {
                     "ATKSPD" -> "+4% attack speed"
                     "MULTISHOT" -> "+1 projectile"
                     "PIERCE" -> "+1 projectile pierce"
-                    "FIRE" -> "+12% fire damage"\n                    "ICE" -> "+12% ice damage"\n                    "LIGHTNING" -> "+12% lightning damage"
+                    "FIRE" -> "+12% fire damage"
+                    "ICE" -> "+12% ice damage"
+                    "LIGHTNING" -> "+12% lightning damage"
                     "CHAIN" -> "+1 lightning chain target"
                     else -> "+1 bounce target"
                 }
@@ -329,7 +333,9 @@ object BuildSystem {
                     "ATKSPD" -> s.rateMult += v
                     "MULTISHOT" -> s.multishot += v.toInt()
                     "PIERCE" -> s.pierce += v.toInt()
-                    "FIRE" -> s.elemMult["fire"] = (s.elemMult["fire"] ?: 1.0) + v\n                    "ICE" -> s.elemMult["ice"] = (s.elemMult["ice"] ?: 1.0) + v\n                    "LIGHTNING" -> s.elemMult["lightning"] = (s.elemMult["lightning"] ?: 1.0) + v
+                    "FIRE" -> s.elemMult["fire"] = (s.elemMult["fire"] ?: 1.0) + v
+                    "ICE" -> s.elemMult["ice"] = (s.elemMult["ice"] ?: 1.0) + v
+                    "LIGHTNING" -> s.elemMult["lightning"] = (s.elemMult["lightning"] ?: 1.0) + v
                     "CHAIN" -> s.chain += v.toInt()
                     "BOUNCE" -> s.bounce += v.toInt()
                 }
