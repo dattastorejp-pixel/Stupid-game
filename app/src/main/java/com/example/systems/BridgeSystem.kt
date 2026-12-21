@@ -159,7 +159,7 @@ object BridgeSystem {
         val nem = state.world.nemesis
         if (nem != null && Random.nextDouble() < 0.02) {
             e.isBoss = true
-            e.maxHp = 400.0 + nem.level * 30.0
+            e.maxHp = (400.0 + nem.level * 30.0) * (1.0 + chaosHp)
             e.hp = e.maxHp
             e.dmg *= 1.5
             e.colorHex = 0xFFFF00FFL
@@ -181,10 +181,12 @@ object BridgeSystem {
         e.h = 90.0
         e.x = LOGICAL_W / 2.0
         e.y = -80.0
-        e.maxHp = 600.0 + state.world.tier * 200.0 + (snap?.kills ?: 0) * 20.0
+        val chaosHp = run.chaos?.mods?.find { it.id == "enemy_hp" }?.value ?: 0.0
+        val chaosDmg = run.chaos?.mods?.find { it.id == "enemy_dmg" }?.value ?: 0.0
+        e.maxHp = (600.0 + state.world.tier * 200.0 + (snap?.kills ?: 0) * 20.0) * (1.0 + chaosHp)
         e.hp = e.maxHp
         e.speed = 22.0
-        e.dmg = 26.0 + state.world.tier * 8.0
+        e.dmg = (26.0 + state.world.tier * 8.0) * (1.0 + chaosDmg)
         e.elem = "physical"
         e.colorHex = if (isParadox) 0xFFFF00FFL else 0xFFFFFF66L
         e.xp = 200.0
