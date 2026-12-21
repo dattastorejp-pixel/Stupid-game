@@ -309,6 +309,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun addHeroWeaponMod(idx: Int, modId: String) {
+        if (BuildSystem.addWeaponMod(state, idx, modId)) {
+            saveNow()
+            refreshUi()
+        }
+    }
+
     fun allocateHeroStat(stat: String) {
         if (BuildSystem.allocateAttribute(state, stat)) {
             saveNow()
