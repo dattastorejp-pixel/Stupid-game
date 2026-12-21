@@ -429,7 +429,7 @@ object BridgeSystem {
                     if (run.mouseAim) {
                         tx = run.mouseX
                         ty = run.mouseY
-                    } else {
+                    } else if (state.meta.autoAim) {
                         var nd = 1e9
                         for (e in pools.enemies.items) {
                             if (!e.active || e.dead) continue
