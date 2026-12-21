@@ -78,6 +78,7 @@ data class HeroState(
     val relics: MutableList<StatEffectItem> = mutableListOf(),
     val passives: MutableList<String> = mutableListOf(),
     var passivePoints: Int = 0,
+    var attributePoints: Int = 0,
     var jobPoints: Int = 0,
     val weapons: MutableList<WeaponInstance> = mutableListOf(),
     var activeWeapon: Int = 0,
