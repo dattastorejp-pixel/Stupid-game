@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WorldTabContent(vm: GameViewModel) {
+fun WorldTabContent(vm: GameViewModel, refreshVersion: Long) {
     val s = vm.state
     val w = s.world
 
