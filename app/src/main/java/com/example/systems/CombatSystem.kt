@@ -109,8 +109,11 @@ object CombatSystem {
             if (crit) 1.3 else 1.0
         )
         val killed = e.hp <= 0.0
-        if (killed) killEnemy(state, e, pools, bus)
-        bus.emit(GameEvent.CombatDamage(e.type, killed))
+        if (killed) {
+            killEnemy(state, e, pools, bus)
+        } else {
+            bus.emit(GameEvent.CombatDamage(e.type, false))
+        }
         return killed
     }
 
@@ -174,6 +177,7 @@ object CombatSystem {
             val key = "streak_${min(10, floor(run.killsStreak / 5.0).toInt() * 5)}"
             state.progression.combos[key] = (state.progression.combos[key] ?: 0) + 1
         }
+        bus.emit(GameEvent.CombatDamage(e.type, true))
     }
 
     fun tickStatuses(state: GameState, e: Enemy, dt: Double, pools: FxPools, bus: EventBus) {
