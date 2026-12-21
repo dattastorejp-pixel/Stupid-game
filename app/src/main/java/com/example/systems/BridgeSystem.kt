@@ -535,7 +535,13 @@ object BridgeSystem {
                 }
             } else {
                 if (abs(p.x - run.heroX) < 26.0 && abs(p.y - 520.0) < 26.0) {
+                    val hpBeforeHit = run.hp
                     CombatSystem.damagePlayer(state, p.dmg, pools, bus)
+                    val damageDealt = (hpBeforeHit - run.hp).coerceAtLeast(0.0)
+                    val source = p.sourceEnemy
+                    if (damageDealt > 0.0 && source != null && source.active && !source.dead && source.vamp > 0.0) {
+                        source.hp = min(source.maxHp, source.hp + damageDealt * source.vamp)
+                    }
                     pools.spawnParticles(p.x, p.y, 0xFFFF6666L, 4)
                     pools.projectiles.release(p)
                 }
