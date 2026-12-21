@@ -38,7 +38,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun NeuralTabContent(vm: GameViewModel) {
+fun NeuralTabContent(vm: GameViewModel, refreshVersion: Long) {
     val s = vm.state
     val clearMode by vm.clearSocketMode.collectAsStateWithLifecycle()
 
