@@ -118,7 +118,9 @@ object BridgeSystem {
         val tpl = ENEMY_ARCHETYPES[type] ?: ENEMY_ARCHETYPES.getValue("swarm")
         val chaosHp = run.chaos?.mods?.find { it.id == "enemy_hp" }?.value ?: 0.0
         val chaosDmg = run.chaos?.mods?.find { it.id == "enemy_dmg" }?.value ?: 0.0
-        val hpMult = (1.0 + tier * 0.35) * (1.0 + chaosHp)
+        val ascendedHp = if (state.meta.variant == "ascended") 1.5 else 1.0
+        val ascendedDmg = if (state.meta.variant == "ascended") 1.25 else 1.0
+        val hpMult = (1.0 + tier * 0.35) * (1.0 + chaosHp) * ascendedHp
 
         e.dead = false
         e.type = type
@@ -129,7 +131,7 @@ object BridgeSystem {
         e.maxHp = (tpl.hp * hpMult).roundToInt().toDouble()
         e.hp = e.maxHp
         e.speed = tpl.speed * (0.9 + Random.nextDouble() * 0.2) * (1.0 - run.enemySlow)
-        e.dmg = tpl.dmg * (1.0 + tier * 0.2) * (1.0 + chaosDmg)
+        e.dmg = tpl.dmg * (1.0 + tier * 0.2) * (1.0 + chaosDmg) * ascendedDmg
         e.elem = tpl.elem
         e.colorHex = tpl.colorHex
         e.xp = tpl.xp * (1.0 + tier * 0.2)
@@ -163,7 +165,7 @@ object BridgeSystem {
         val nem = state.world.nemesis
         if (nem != null && Random.nextDouble() < 0.02) {
             e.isBoss = true
-            e.maxHp = (400.0 + nem.level * 30.0) * (1.0 + chaosHp)
+            e.maxHp = (400.0 + nem.level * 30.0) * (1.0 + chaosHp) * ascendedHp
             e.hp = e.maxHp
             e.dmg *= 1.5
             e.colorHex = 0xFFFF00FFL
@@ -187,10 +189,12 @@ object BridgeSystem {
         e.y = -80.0
         val chaosHp = run.chaos?.mods?.find { it.id == "enemy_hp" }?.value ?: 0.0
         val chaosDmg = run.chaos?.mods?.find { it.id == "enemy_dmg" }?.value ?: 0.0
-        e.maxHp = (600.0 + state.world.tier * 200.0 + (snap?.kills ?: 0) * 20.0) * (1.0 + chaosHp)
+        val ascendedHp = if (state.meta.variant == "ascended") 1.5 else 1.0
+        val ascendedDmg = if (state.meta.variant == "ascended") 1.25 else 1.0
+        e.maxHp = (600.0 + state.world.tier * 200.0 + (snap?.kills ?: 0) * 20.0) * (1.0 + chaosHp) * ascendedHp
         e.hp = e.maxHp
         e.speed = 22.0
-        e.dmg = (26.0 + state.world.tier * 8.0) * (1.0 + chaosDmg)
+        e.dmg = (26.0 + state.world.tier * 8.0) * (1.0 + chaosDmg) * ascendedDmg
         e.elem = "physical"
         e.colorHex = if (isParadox) 0xFFFF00FFL else 0xFFFFFF66L
         e.xp = 200.0
@@ -395,7 +399,8 @@ object BridgeSystem {
         if (run.spawnCd <= 0.0) {
             val chaosSpawnRate = run.chaos?.mods?.find { it.id == "spawn_rate" }?.value ?: 0.0
             val baseSpawnCd = 0.55 - min(0.3, run.t * 0.002) - run.swarmBonus * 0.2
-            run.spawnCd = max(0.18, baseSpawnCd * (1.0 - chaosSpawnRate).coerceAtLeast(0.1))
+            val ascendedSpawnScale = if (state.meta.variant == "ascended") 0.8 else 1.0
+            run.spawnCd = max(0.18, baseSpawnCd * (1.0 - chaosSpawnRate).coerceAtLeast(0.1) * ascendedSpawnScale)
             spawnEnemy(state, pools)
         }
         run.bossCd -= dt
@@ -534,6 +539,9 @@ object BridgeSystem {
             val incapacitated = e.freeze > 0.0 || e.stun > 0.0
             if (!incapacitated) {
                 e.y += e.speed * dt * (if (e.isBoss) 0.5 else 1.0)
+                if (state.meta.variant == "dream") {
+                    e.x += kotlin.math.sin(run.t * 1.7 + e.y * 0.02) * 28.0 * dt
+                }
             }
             e.stateTimer -= dt
             if (e.stateTimer <= 0.0) {
@@ -543,7 +551,7 @@ object BridgeSystem {
                     else -> "advance"
                 }
             }
-            if (e.state == "flank") {
+            if (!incapacitated && e.state == "flank") {
                 e.x += kotlin.math.sin(e.y * 0.02 + e.x * 0.01) * 40.0 * dt
             }
             e.x = clamp(e.x, 40.0, LOGICAL_W - 40.0)
