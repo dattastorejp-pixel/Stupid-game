@@ -472,6 +472,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val loaded = StatePersistence.loadState(appContext, variantId)
         state = loaded ?: makeInitialState(variantId)
         pools.resetRunPools()
+        saveNow()
         refreshUi()
     }
 
