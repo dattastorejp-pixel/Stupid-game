@@ -75,6 +75,7 @@ object CompanionsSystem {
 
             if (c.ai == "Defensive") {
                 c.hp = min(c.maxHp, c.hp + dt * 3.0)
+                run.hp = min(run.stats.maxHp, run.hp + dt * 0.5)
             }
             if (c.ai == "Support" && c.role != "Support") {
                 val supportHeal = (if (c.heal > 0.0) c.heal else 1.0) * dt * 0.15
