@@ -391,6 +391,10 @@ data class ComputedStats(
     var ward: Double = 0.0,
     var barrier: Double = 0.0,
     var dodge: Double = 0.0,
+    var multishot: Int = 0,
+    var pierce: Int = 0,
+    var chain: Int = 0,
+    var bounce: Int = 0,
     val elemMult: MutableMap<String, Double> = mutableMapOf(
         "physical" to 1.0,
         "fire" to 1.0,
