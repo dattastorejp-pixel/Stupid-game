@@ -197,6 +197,12 @@ object BuildSystem {
         }
     }
 
+    private fun syncHeroVitals(state: GameState) {
+        val computed = computeStats(state)
+        state.hero.maxHp = computed.maxHp
+        state.hero.hp = state.hero.hp.coerceAtMost(computed.maxHp)
+    }
+
     fun canAllocatePassive(state: GameState, nodeId: String): Boolean {
         if (nodeId == "start" || state.hero.passivePoints <= 0) return false
         if (nodeId in state.hero.passives) return false
@@ -209,6 +215,7 @@ object BuildSystem {
         if (!canAllocatePassive(state, nodeId)) return false
         state.hero.passives.add(nodeId)
         state.hero.passivePoints--
+        syncHeroVitals(state)
         bus.emit(GameEvent.PassiveAllocated(nodeId))
         return true
     }
@@ -219,9 +226,7 @@ object BuildSystem {
         if (current >= 100) return false
         state.hero.stats[stat] = current + 1
         state.hero.attributePoints--
-        val computed = computeStats(state)
-        state.hero.maxHp = computed.maxHp
-        state.hero.hp = state.hero.hp.coerceAtMost(computed.maxHp)
+        syncHeroVitals(state)
         return true
     }
 
@@ -367,6 +372,7 @@ object BuildSystem {
             rateMult = t.rateMult
         )
         state.hero.gems.add(g)
+        syncHeroVitals(state)
         return g
     }
 
@@ -389,6 +395,7 @@ object BuildSystem {
                 addEcho = t.addEcho
             )
         )
+        syncHeroVitals(state)
         return true
     }
 
@@ -399,6 +406,7 @@ object BuildSystem {
         state.hero.jobPoints--
         g.dmgMult *= 1.08
         g.rateMult += 0.005
+        syncHeroVitals(state)
         return true
     }
 
@@ -409,6 +417,7 @@ object BuildSystem {
         g.dmgMult *= 1.5
         g.rateMult += 0.05
         state.progression.prestige.essence--
+        syncHeroVitals(state)
         return true
     }
 }
