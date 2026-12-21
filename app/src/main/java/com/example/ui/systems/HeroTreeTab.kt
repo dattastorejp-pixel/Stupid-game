@@ -137,7 +137,15 @@ fun HeroTabContent(vm: GameViewModel) {
             if (arch != null) {
                 MiniNote("${arch.dmg.toInt()} base dmg · ${arch.rate}s interval · ${arch.proj} projectiles · ${arch.elem} · heat ${arch.heat}")
             }
-            MiniNote("Weapon mods · ${w.mods.size}/3: ${if (w.mods.isEmpty()) "none" else w.mods.joinToString()}")
+            Text("Weapon Mods · ${w.mods.size}/3", color = NeonCyan, fontSize = 10.sp)
+            if (w.mods.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (modId in w.mods) {
+                        val modName = SUPPORT_LIBRARY.find { it.id == modId }?.name ?: modId
+                        CyberButton("REMOVE $modName · +10R") { vm.removeHeroWeaponMod(i, modId) }
+                    }
+                }
+            }
             if (w.mods.size < 3 && resources.raw >= 20.0) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (mod in SUPPORT_LIBRARY) {
@@ -185,7 +193,17 @@ fun HeroTabContent(vm: GameViewModel) {
                 }
             }
             MiniNote("Damage ×${String.format("%.2f", g.dmgMult)} · rate +${String.format("%.2f", g.rateMult)}")
-            for (sup in g.supports) MiniNote("LINKED: ${sup.name}")
+            CyberButton("SALVAGE GEM · +15R", tone = ButtonTone.GOLD) { vm.removeGem(g.uid) }
+            for (sup in g.supports) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("LINKED: ${sup.name}", color = SoftCyan, fontSize = 10.sp)
+                    CyberButton("UNLINK · +7R") { vm.removeSupport(g.uid, sup.uid) }
+                }
+            }
         }
     }
     if (s.hero.gems.size < 6 && resources.raw >= 30.0) {
@@ -337,6 +355,11 @@ private fun PassiveTreeCanvas(vm: GameViewModel) {
                 }
                 s.hero.passivePoints <= 0 -> MiniNote("Need a Passive Point. Earn one each Hero Level.")
                 else -> MiniNote("LOCKED PATH · allocate an adjacent node first.")
+            }
+            if (s.hero.passives.isNotEmpty() && s.progression.prestige.essence > 0) {
+                CyberButton("REFUND TREE · 1 ESSENCE", tone = ButtonTone.GOLD) { vm.refundHeroTree() }
+            } else if (s.hero.passives.isNotEmpty()) {
+                MiniNote("Tree refund requires 1 Essence.")
             }
         }
     }
