@@ -103,13 +103,13 @@ private fun buildPassiveTree(): PassiveTreeData {
             val cx = 480.0 + cos(angle) * radius
             val cy = 320.0 + sin(angle) * radius * 0.72
             val cid = "c$clusterIdx"
-            val combatStats = listOf("ATK", "DEF", "ATKSPD", "MULTISHOT", "PIERCE", "LIGHTNING", "CHAIN", "BOUNCE")
+            val combatStats = listOf("ATK", "DEF", "ATKSPD", "MULTISHOT", "PIERCE", "FIRE", "ICE", "LIGHTNING", "CHAIN", "BOUNCE")
             val stat = combatStats[floor(rng() * combatStats.size).toInt().coerceIn(0, combatStats.lastIndex)]
             val clusterValue = when (stat) {
                 "ATK" -> 0.10
                 "DEF" -> 20.0
                 "ATKSPD" -> 0.08
-                "LIGHTNING" -> 0.25
+                "FIRE", "ICE", "LIGHTNING" -> 0.25
                 else -> 1.0
             }
             addNode(
@@ -125,7 +125,7 @@ private fun buildPassiveTree(): PassiveTreeData {
                         "ATKSPD" -> "+8% attack speed"
                         "MULTISHOT" -> "+1 projectile"
                         "PIERCE" -> "+1 projectile pierce"
-                        "LIGHTNING" -> "+25% lightning damage"
+                        "FIRE" -> "+25% fire damage"\n                        "ICE" -> "+25% ice damage"\n                        "LIGHTNING" -> "+25% lightning damage"
                         "CHAIN" -> "+1 lightning chain target"
                         else -> "+1 bounce target"
                     },
@@ -136,14 +136,14 @@ private fun buildPassiveTree(): PassiveTreeData {
             for (s in 0 until 5) {
                 val a2 = (s.toDouble() / 5.0) * Math.PI * 2.0 + rng() * 0.5
                 val r2 = 26.0 + rng() * 16.0
-                val combatStats = listOf("ATK", "DEF", "ATKSPD", "MULTISHOT", "PIERCE", "LIGHTNING", "CHAIN", "BOUNCE")
+                val combatStats = listOf("ATK", "DEF", "ATKSPD", "MULTISHOT", "PIERCE", "FIRE", "ICE", "LIGHTNING", "CHAIN", "BOUNCE")
                 val sstat = combatStats[floor(rng() * combatStats.size).toInt().coerceIn(0, combatStats.lastIndex)]
                 val sid = "${cid}s$s"
                 val minorValue = when (sstat) {
                     "ATK" -> 0.05
                     "DEF" -> 10.0
                     "ATKSPD" -> 0.04
-                    "LIGHTNING" -> 0.12
+                    "FIRE", "ICE", "LIGHTNING" -> 0.12
                     else -> 1.0
                 }
                 val effectText = when (sstat) {
@@ -152,7 +152,7 @@ private fun buildPassiveTree(): PassiveTreeData {
                     "ATKSPD" -> "+4% attack speed"
                     "MULTISHOT" -> "+1 projectile"
                     "PIERCE" -> "+1 projectile pierce"
-                    "LIGHTNING" -> "+12% lightning damage"
+                    "FIRE" -> "+12% fire damage"\n                    "ICE" -> "+12% ice damage"\n                    "LIGHTNING" -> "+12% lightning damage"
                     "CHAIN" -> "+1 lightning chain target"
                     else -> "+1 bounce target"
                 }
@@ -329,7 +329,7 @@ object BuildSystem {
                     "ATKSPD" -> s.rateMult += v
                     "MULTISHOT" -> s.multishot += v.toInt()
                     "PIERCE" -> s.pierce += v.toInt()
-                    "LIGHTNING" -> s.elemMult["lightning"] = (s.elemMult["lightning"] ?: 1.0) + v
+                    "FIRE" -> s.elemMult["fire"] = (s.elemMult["fire"] ?: 1.0) + v\n                    "ICE" -> s.elemMult["ice"] = (s.elemMult["ice"] ?: 1.0) + v\n                    "LIGHTNING" -> s.elemMult["lightning"] = (s.elemMult["lightning"] ?: 1.0) + v
                     "CHAIN" -> s.chain += v.toInt()
                     "BOUNCE" -> s.bounce += v.toInt()
                 }
