@@ -35,9 +35,9 @@ fun PrestigeTabContent(vm: GameViewModel) {
     val layers = listOf(
         Triple("rebirth", "Rebirth", "Level 10+, 1 run"),
         Triple("collapse", "Sector Collapse", "Rebirth + ecology collapse"),
-        Triple("override", "Simulation Override", "2 Collapses"),
-        Triple("ascend", "Ascension", "1 Override"),
-        Triple("exalt", "Exaltation", "1 Ascension")
+        Triple("override", "Simulation Override", "2 more Collapses per Override"),
+        Triple("ascend", "Ascension", "1 new Override per Ascension"),
+        Triple("exalt", "Exaltation", "1 new Ascension per Exaltation")
     )
     for ((id, name, req) in layers) {
         val can = PrestigeSystem.canPrestige(s, id)
