@@ -310,10 +310,10 @@ object BridgeSystem {
         val gemChain = h.gems.sumOf { g -> g.supports.count { it.id == "chain" } }
         val gemEcho = h.gems.sumOf { g -> g.supports.count { it.id == "echo" } }
 
-        val projCount = arch.proj + (if ("multishot" in w.mods) 1 else 0) + gemProj
-        val pierce = arch.pierce + (if ("pierce" in w.mods) 1 else 0) + gemPierce
-        val chain = arch.chain + (if ("chain" in w.mods) 1 else 0) + gemChain
-        val echo = arch.echo + (if ("echo" in w.mods) 1 else 0) + gemEcho
+        val projCount = arch.proj + s.multishot + (if ("multishot" in w.mods) 1 else 0) + gemProj
+        val pierce = arch.pierce + s.pierce + (if ("pierce" in w.mods) 1 else 0) + gemPierce
+        val chain = arch.chain + s.chain + (if ("chain" in w.mods) 1 else 0) + gemChain
+        val echo = arch.echo + s.bounce + (if ("echo" in w.mods) 1 else 0) + gemEcho
         val dmg = arch.dmg * (1.0 + (w.level - 1) * 0.15) * (if (h.heatState == "Overclock") 1.3 else 1.0)
 
         for (i in 0 until projCount) {
