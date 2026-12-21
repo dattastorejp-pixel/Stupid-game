@@ -28,6 +28,15 @@ class CoreSystemsTest {
     }
 
     @Test
+    fun socketAdjacencyBonusCountsEachPairOnce() {
+        val state = GameState()
+        state.hero.sockets[0].polarity = "cyan"
+        state.hero.sockets[1].polarity = "cyan"
+
+        assertEquals(0.01, NeuralSystem.socketPolarityBonus(state), 0.000000001)
+    }
+
+    @Test
     fun enemyKillEmitsExactlyOneKillEvent() {
         val state = GameState(run = RunState())
         val enemy = Enemy().apply {
