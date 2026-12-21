@@ -26,6 +26,7 @@ data class GameState(
 @Serializable
 data class MetaState(
     var godmode: Boolean = true,
+    var autoAim: Boolean = true,
     var variant: String = "normal",
     var timeline: Int = 0,
     var totalRuns: Int = 0,
