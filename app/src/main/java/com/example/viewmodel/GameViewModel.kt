@@ -260,7 +260,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun weaponizeEntropy() {
-        MetaSystem.entropyWeaponize(state, pools)
+        MetaSystem.entropyWeaponize(state, pools, bus)
         refreshUi()
     }
 
