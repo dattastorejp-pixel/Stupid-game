@@ -24,6 +24,8 @@ object CompanionsSystem {
             id = t.id,
             name = t.name,
             role = t.role,
+            hp = 100.0 + t.hp,
+            maxHp = 100.0 + t.hp,
             dmg = t.dmg,
             rate = t.rate,
             heal = t.heal,
