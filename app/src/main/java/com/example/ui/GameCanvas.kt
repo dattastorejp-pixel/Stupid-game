@@ -2,9 +2,12 @@ package com.example.ui
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -13,31 +16,41 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,6 +62,7 @@ import com.example.systems.LOGICAL_H
 import com.example.systems.LOGICAL_W
 import com.example.ui.components.ButtonTone
 import com.example.ui.components.CyberButton
+import com.example.ui.components.weaponIconRes
 import com.example.ui.theme.AcidLime
 import com.example.ui.theme.AshSlate
 import com.example.ui.theme.BoneWhite
@@ -57,27 +71,36 @@ import com.example.ui.theme.BrightViolet
 import com.example.ui.theme.CrimsonRed
 import com.example.ui.theme.DeepSpace
 import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.MutedAsh
 import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.NeonMagenta
 import com.example.ui.theme.ObsidianPanel
+import com.example.ui.theme.SignalRed
 import com.example.ui.theme.SoftRed
 import com.example.ui.theme.SpectralViolet
 import com.example.ui.theme.TelemetryGreen
 import com.example.ui.theme.VoidBlack
 import com.example.viewmodel.GameViewModel
+import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.random.Random
 
 @Composable
 fun ArcadeArenaScreen(vm: GameViewModel) {
     val renderTick by vm.renderTick.collectAsStateWithLifecycle()
     val uiVer by vm.uiVersion.collectAsStateWithLifecycle()
-    val drawerOpen by vm.drawerOpen.collectAsStateWithLifecycle()
+    var telemetryExpanded by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = !drawerOpen) {
+    BackHandler {
         vm.returnToMainMenu()
     }
+
+    val s = remember(uiVer) { vm.state }
+    val run = s.run
+    val isActiveRun = run != null && run.active
 
     Box(
         modifier = Modifier
@@ -90,21 +113,151 @@ fun ArcadeArenaScreen(vm: GameViewModel) {
             modifier = Modifier.fillMaxSize()
         )
 
-        // Top HUD + Telemetry overlay
-        Row(
+        // Top HUD + Vital Strip + Active Boss Bar + Collapsible Telemetry
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            HudBadges(vm = vm, uiVersion = uiVer, modifier = Modifier.weight(1f))
-            TelemetryPanel(vm = vm, uiVersion = uiVer)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                HudBadges(vm = vm, uiVersion = uiVer, modifier = Modifier.weight(1f))
+                TelemetryPanel(
+                    vm = vm,
+                    uiVersion = uiVer,
+                    expanded = telemetryExpanded,
+                    onToggle = { telemetryExpanded = !telemetryExpanded }
+                )
+            }
+
+            if (isActiveRun && run != null) {
+                VitalBarsStrip(vm = vm, uiVersion = uiVer)
+                val activeBoss = run.boss
+                if (activeBoss != null && activeBoss.active && !activeBoss.dead) {
+                    BossHealthBanner(
+                        name = activeBoss.eliteName.ifBlank { "BOSS" },
+                        hp = activeBoss.hp,
+                        maxHp = activeBoss.maxHp,
+                        phase = activeBoss.phase
+                    )
+                }
+            }
         }
 
-        // Bottom-left MENU button & Bottom-right ALL SYSTEMS DRAWER toggle
-        if (!drawerOpen) {
+        // Bottom Controls: Quick Tactical Bar during active runs, Menu + Meta Hub when idle between runs
+        if (isActiveRun && run != null) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // 5-slot Quick Weapon Swap Strip
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ObsidianPanel.copy(alpha = 0.86f), RoundedCornerShape(6.dp))
+                            .border(1.dp, AshSlate, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        s.hero.weapons.forEachIndexed { idx, w ->
+                            val isActive = idx == s.hero.activeWeapon
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(
+                                        if (isActive) Color(0xFF1A2810) else VoidBlack.copy(alpha = 0.72f)
+                                    )
+                                    .border(
+                                        width = if (isActive) 1.5.dp else 1.dp,
+                                        color = if (isActive) AcidLime else AshSlate,
+                                        shape = RoundedCornerShape(4.dp)
+                                    )
+                                    .alpha(if (w.unlocked) 1f else 0.35f)
+                                    .clickable(enabled = w.unlocked) { vm.selectWeapon(idx) }
+                                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                                    .testTag("quick_weapon_$idx"),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Image(
+                                    painter = painterResource(id = weaponIconRes(w.arch)),
+                                    contentDescription = "Equip ${w.name}",
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                                Text(
+                                    text = "L${w.level}",
+                                    color = if (isActive) AcidLime else BoneWhite,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(start = 3.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Quick Action Triggers + Menu/Drawer Navigation
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CyberButton(
+                            text = "◂",
+                            tone = ButtonTone.DEFAULT,
+                            modifier = Modifier.testTag("game_menu_button")
+                        ) { vm.returnToMainMenu() }
+
+                        val pulseReady = s.companions.rebootCd <= 0.0
+                        CyberButton(
+                            text = if (pulseReady) "⚡ PULSE" else "⚡ ${ceil(s.companions.rebootCd).toInt()}s",
+                            tone = if (pulseReady) ButtonTone.GOLD else ButtonTone.DEFAULT,
+                            enabled = pulseReady,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("quick_pulse_button")
+                        ) { vm.rebootPulse() }
+
+                        val entropyReady = run.entropy >= 50.0
+                        CyberButton(
+                            text = if (entropyReady) "◈ NOVA" else "◈ ${run.entropy.roundToInt()}/50",
+                            tone = if (entropyReady) ButtonTone.GREEN else ButtonTone.DEFAULT,
+                            enabled = entropyReady,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("quick_entropy_button")
+                        ) { vm.weaponizeEntropy() }
+
+                        val adReady = !run.adBuffActive
+                        CyberButton(
+                            text = if (adReady) "▶ ×3" else "×3 ${ceil(run.adBuffTimer).toInt()}s",
+                            tone = ButtonTone.GOLD,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("quick_ad_button")
+                        ) { vm.triggerRewardedAd() }
+
+                        CyberButton(
+                            text = "■ END",
+                            tone = ButtonTone.RED,
+                            modifier = Modifier.testTag("end_run_button")
+                        ) { vm.endRun() }
+                    }
+                }
+        } else {
             CyberButton(
                 text = "◂ ${stringResource(R.string.menu_back_btn)}",
                 tone = ButtonTone.DEFAULT,
@@ -116,14 +269,142 @@ fun ArcadeArenaScreen(vm: GameViewModel) {
             ) { vm.returnToMainMenu() }
 
             CyberButton(
-                text = "▤ ${stringResource(R.string.drawer_toggle)}",
+                text = "◈ ${stringResource(R.string.menu_meta_progression)}",
                 tone = ButtonTone.GOLD,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
                     .padding(10.dp)
-                    .testTag("drawer_toggle_button")
-            ) { vm.toggleDrawer() }
+                    .testTag("game_meta_button")
+            ) { vm.menuOpenMetaProgression() }
+        }
+    }
+}
+
+@Composable
+private fun VitalBarsStrip(vm: GameViewModel, uiVersion: Long) {
+    val s = remember(uiVersion) { vm.state }
+    val run = s.run ?: return
+    val hpFrac = clamp(run.hp / run.stats.maxHp.coerceAtLeast(1.0), 0.0, 1.0).toFloat()
+    val heatFrac = clamp(s.hero.heat / 150.0, 0.0, 1.0).toFloat()
+    val entropyFrac = clamp(run.entropy / 100.0, 0.0, 1.0).toFloat()
+
+    val heatColor = when {
+        s.hero.heat >= 150.0 -> SignalRed
+        s.hero.heat >= 100.0 -> BrightViolet
+        else -> AcidLime
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ObsidianPanel.copy(alpha = 0.84f), RoundedCornerShape(4.dp))
+            .border(1.dp, AshSlate, RoundedCornerShape(4.dp))
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        HudMeterBar(
+            label = "HP ${ceil(run.hp).toInt()}/${run.stats.maxHp.roundToInt()}",
+            fraction = hpFrac,
+            fillColor = if (hpFrac < 0.3f) SignalRed else AcidLime,
+            modifier = Modifier.weight(1.35f)
+        )
+        HudMeterBar(
+            label = "HEAT ${s.hero.heat.roundToInt()}",
+            fraction = heatFrac,
+            fillColor = heatColor,
+            modifier = Modifier.weight(1f)
+        )
+        HudMeterBar(
+            label = "ENT ${run.entropy.roundToInt()}%",
+            fraction = entropyFrac,
+            fillColor = if (run.entropy >= 50.0) BrightViolet else SpectralViolet,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun HudMeterBar(
+    label: String,
+    fraction: Float,
+    fillColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            color = BoneWhite,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(VoidBlack)
+                .border(1.dp, AshSlate, RoundedCornerShape(3.dp))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                    .background(fillColor)
+            )
+        }
+    }
+}
+
+@Composable
+private fun BossHealthBanner(
+    name: String,
+    hp: Double,
+    maxHp: Double,
+    phase: Int
+) {
+    val frac = clamp(hp / maxHp.coerceAtLeast(1.0), 0.0, 1.0).toFloat()
+    val barColor = if (phase >= 2) SignalRed else BrightViolet
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xD91A0A14), RoundedCornerShape(4.dp))
+            .border(1.dp, barColor, RoundedCornerShape(4.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "⚠ $name${if (phase >= 2) " · PHASE 2" else ""}",
+                color = BoneWhite,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "${ceil(hp).toInt()} / ${maxHp.roundToInt()}",
+                color = barColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(7.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(VoidBlack)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(frac)
+                    .background(barColor)
+            )
         }
     }
 }
@@ -139,6 +420,7 @@ private fun ArcadeCanvas(
             typeface = Typeface.MONOSPACE
         }
     }
+    val telegraphDash = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f) }
 
     Canvas(
         modifier = modifier
@@ -177,7 +459,6 @@ private fun ArcadeCanvas(
                 )
             }
     ) {
-        // Read renderTick so DrawScope invalidates every frame
         @Suppress("UNUSED_VARIABLE")
         val frame = renderTick
 
@@ -186,14 +467,18 @@ private fun ArcadeCanvas(
         val cw = size.width
         val ch = size.height
         val s = min(cw / LOGICAL_W.toFloat(), ch / LOGICAL_H.toFloat())
-        val ox = (cw - LOGICAL_W.toFloat() * s) / 2f
-        val oy = (ch - LOGICAL_H.toFloat() * s) / 2f
+        val oxBase = (cw - LOGICAL_W.toFloat() * s) / 2f
+        val oyBase = (ch - LOGICAL_H.toFloat() * s) / 2f
+
+        val pools = vm.pools
+        val shakeMag = (pools.screenShake * 18.0).toFloat() * s
+        val ox = oxBase + if (shakeMag > 0.2f) (Random.nextFloat() - 0.5f) * shakeMag else 0f
+        val oy = oyBase + if (shakeMag > 0.2f) (Random.nextFloat() - 0.5f) * shakeMag else 0f
 
         fun lx(v: Double) = ox + v.toFloat() * s
         fun ly(v: Double) = oy + v.toFloat() * s
         fun ls(v: Double) = v.toFloat() * s
 
-        // Arena backdrop
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(DeepSpace, VoidBlack),
@@ -247,8 +532,8 @@ private fun ArcadeCanvas(
 
             textPaint.textSize = 12f * s
             textPaint.color = 0xFFA2A2B8.toInt()
-            nc.drawText("Drag to steer · Auto-fire is on · Drag aims manually", lx(LOGICAL_W / 2.0), ly(330.0), textPaint)
-            nc.drawText("Open ALL SYSTEMS DRAWER (bottom-right) for everything else", lx(LOGICAL_W / 2.0), ly(350.0), textPaint)
+            nc.drawText("Drag to steer · Auto-fire is on · Quick-swap weapons below", lx(LOGICAL_W / 2.0), ly(330.0), textPaint)
+            nc.drawText("Visit META PROGRESSION between runs for builds & upgrades", lx(LOGICAL_W / 2.0), ly(350.0), textPaint)
 
             textPaint.color = 0xFFB8FF3B.toInt()
             nc.drawText(
@@ -265,8 +550,6 @@ private fun ArcadeCanvas(
             "emp" -> drawRect(Color(0x0D5078FF), Offset(ox, oy), Size(LOGICAL_W.toFloat() * s, LOGICAL_H.toFloat() * s))
             "blackout" -> drawRect(Color(0x0AFF3C3C), Offset(ox, oy), Size(LOGICAL_W.toFloat() * s, LOGICAL_H.toFloat() * s))
         }
-
-        val pools = vm.pools
 
         // Gates
         for (g in pools.gates.items) {
@@ -296,20 +579,106 @@ private fun ArcadeCanvas(
             }
         }
 
-        // Enemies
+        // Enemy attack wind-up telegraphs (drawn behind enemies so lines look clean)
+        for (e in pools.enemies.items) {
+            if (!e.active || e.dead) continue
+            val telegraphWindow = if (e.isBoss) 0.45 else 0.38
+            if (e.fireCd in 0.0..telegraphWindow && e.y in 40.0..500.0 && e.freeze <= 0.0 && e.stun <= 0.0) {
+                val charge = (1.0 - e.fireCd / telegraphWindow).coerceIn(0.0, 1.0).toFloat()
+                drawLine(
+                    color = SignalRed.copy(alpha = 0.25f + 0.45f * charge),
+                    start = Offset(lx(e.x), ly(e.y)),
+                    end = Offset(lx(run.heroX), ly(520.0)),
+                    strokeWidth = (1.2f + charge * 1.4f) * s,
+                    pathEffect = telegraphDash
+                )
+                drawCircle(
+                    color = SignalRed.copy(alpha = 0.4f + 0.5f * charge),
+                    radius = ls((e.w * 0.55) + (1.0 - charge) * 14.0),
+                    center = Offset(lx(e.x), ly(e.y)),
+                    style = Stroke(width = 2.0f * s)
+                )
+            }
+        }
+
+        // Enemies with distinct silhouettes + hit flash + HP bars
         for (e in pools.enemies.items) {
             if (!e.active) continue
             val eColor = Color(e.colorHex)
-            val topLeft = Offset(lx(e.x - e.w / 2.0), ly(e.y - e.h / 2.0))
-            val eSize = Size(ls(e.w), ls(e.h))
-            drawRect(eColor.copy(alpha = 0.85f), topLeft, eSize)
+            val fillColor = eColor.copy(alpha = 0.88f)
+            val cx = lx(e.x)
+            val cy = ly(e.y)
+            val halfW = ls(e.w / 2.0)
+            val halfH = ls(e.h / 2.0)
+
+            when (e.type) {
+                "swarm" -> {
+                    val path = Path().apply {
+                        moveTo(cx, cy - halfH)
+                        lineTo(cx + halfW, cy)
+                        lineTo(cx, cy + halfH)
+                        lineTo(cx - halfW, cy)
+                        close()
+                    }
+                    drawPath(path, fillColor)
+                    if (e.hitFlash > 0.0) {
+                        val fa = clamp(e.hitFlash / 0.14, 0.0, 1.0).toFloat() * 0.8f
+                        drawPath(path, BoneWhite.copy(alpha = fa))
+                    }
+                }
+                "assassin" -> {
+                    val path = Path().apply {
+                        moveTo(cx - halfW, cy - halfH)
+                        lineTo(cx + halfW, cy - halfH)
+                        lineTo(cx, cy + halfH * 1.15f)
+                        close()
+                    }
+                    drawPath(path, fillColor)
+                    if (e.hitFlash > 0.0) {
+                        val fa = clamp(e.hitFlash / 0.14, 0.0, 1.0).toFloat() * 0.8f
+                        drawPath(path, BoneWhite.copy(alpha = fa))
+                    }
+                }
+                "caster" -> {
+                    drawCircle(fillColor, radius = halfW, center = Offset(cx, cy))
+                    drawCircle(BrightViolet, radius = halfW * 0.45f, center = Offset(cx, cy), style = Stroke(width = 2f * s))
+                    if (e.hitFlash > 0.0) {
+                        val fa = clamp(e.hitFlash / 0.14, 0.0, 1.0).toFloat() * 0.8f
+                        drawCircle(BoneWhite.copy(alpha = fa), radius = halfW, center = Offset(cx, cy))
+                    }
+                }
+                else -> {
+                    val topLeft = Offset(cx - halfW, cy - halfH)
+                    val eSize = Size(halfW * 2f, halfH * 2f)
+                    drawRect(fillColor, topLeft, eSize)
+                    drawRect(BoneWhite.copy(alpha = 0.28f), topLeft, eSize, style = Stroke(width = 1.2f * s))
+                    if (e.hitFlash > 0.0) {
+                        val fa = clamp(e.hitFlash / 0.14, 0.0, 1.0).toFloat() * 0.8f
+                        drawRect(BoneWhite.copy(alpha = fa), topLeft, eSize)
+                    }
+                }
+            }
 
             if (e.barrier > 0.0) {
                 drawCircle(
-                    color = Color(0xFF66CCFF),
+                    color = ElectricCyan,
                     radius = ls(e.w / 2.0 + 6.0),
-                    center = Offset(lx(e.x), ly(e.y)),
+                    center = Offset(cx, cy),
                     style = Stroke(width = 2f * s)
+                )
+            }
+            if (!e.isBoss && e.hp < e.maxHp && e.maxHp > 0.0) {
+                val ratio = clamp(e.hp / e.maxHp, 0.0, 1.0)
+                val barW = e.w.coerceAtLeast(24.0)
+                drawRect(
+                    color = Color(0xAA09090B),
+                    topLeft = Offset(lx(e.x - barW / 2.0), ly(e.y - e.h / 2.0 - 7.0)),
+                    size = Size(ls(barW), ls(3.5))
+                )
+                drawRect(
+                    color = AcidLime,
+                    topLeft = Offset(lx(e.x - barW / 2.0), ly(e.y - e.h / 2.0 - 7.0)),
+                    size = Size(ls(barW * ratio), ls(3.5))
                 )
             }
             if (e.isBoss) {
@@ -319,33 +688,34 @@ private fun ArcadeCanvas(
                     size = Size(ls(e.w + 8.0), ls(e.h + 8.0)),
                     style = Stroke(width = 3f * s)
                 )
-                drawRect(
-                    color = Color(0x99000000),
-                    topLeft = Offset(lx(e.x - 50.0), ly(e.y - e.h / 2.0 - 18.0)),
-                    size = Size(ls(100.0), ls(6.0))
-                )
-                val hpRatio = clamp(e.hp / e.maxHp, 0.0, 1.0)
-                drawRect(
-                    color = if (e.phase == 2) Color(0xFFFF6666) else Color(0xFFFFFF66),
-                    topLeft = Offset(lx(e.x - 50.0), ly(e.y - e.h / 2.0 - 18.0)),
-                    size = Size(ls(100.0 * hpRatio), ls(6.0))
-                )
                 textPaint.textAlign = Paint.Align.CENTER
-                textPaint.isFakeBoldText = false
+                textPaint.isFakeBoldText = true
                 textPaint.textSize = 10f * s
                 textPaint.color = 0xFFFFFFFF.toInt()
-                nc.drawText(e.eliteName, lx(e.x), ly(e.y - e.h / 2.0 - 24.0), textPaint)
+                nc.drawText(e.eliteName, cx, ly(e.y - e.h / 2.0 - 10.0), textPaint)
             } else if (e.eliteName.isNotEmpty()) {
                 textPaint.textAlign = Paint.Align.CENTER
                 textPaint.isFakeBoldText = false
                 textPaint.textSize = 9f * s
                 textPaint.color = 0xFFFFFFFF.toInt()
-                nc.drawText(e.eliteName, lx(e.x), ly(e.y - e.h / 2.0 - 6.0), textPaint)
+                nc.drawText(e.eliteName, cx, ly(e.y - e.h / 2.0 - 11.0), textPaint)
             }
 
-            if (e.burn > 0.0) drawRect(Color(0xFFFF6666), Offset(lx(e.x - 6.0), ly(e.y - e.h / 2.0 - 8.0)), Size(ls(4.0), ls(4.0)))
-            if (e.freeze > 0.0) drawRect(Color(0xFF66FFFF), Offset(lx(e.x - 2.0), ly(e.y - e.h / 2.0 - 8.0)), Size(ls(4.0), ls(4.0)))
-            if (e.stun > 0.0) drawRect(Color(0xFFFFFF66), Offset(lx(e.x + 2.0), ly(e.y - e.h / 2.0 - 8.0)), Size(ls(4.0), ls(4.0)))
+            if (e.burn > 0.0) drawRect(Color(0xFFFF6666), Offset(lx(e.x - 6.0), ly(e.y - e.h / 2.0 - 12.0)), Size(ls(4.0), ls(4.0)))
+            if (e.freeze > 0.0) drawRect(Color(0xFF66FFFF), Offset(lx(e.x - 2.0), ly(e.y - e.h / 2.0 - 12.0)), Size(ls(4.0), ls(4.0)))
+            if (e.stun > 0.0) drawRect(Color(0xFFFFFF66), Offset(lx(e.x + 2.0), ly(e.y - e.h / 2.0 - 12.0)), Size(ls(4.0), ls(4.0)))
+        }
+
+        // Shockwave rings
+        for (sw in pools.shockwaves.items) {
+            if (!sw.active) continue
+            val alpha = clamp(sw.life / sw.maxLife.coerceAtLeast(0.01), 0.0, 1.0).toFloat()
+            drawCircle(
+                color = Color(sw.colorHex).copy(alpha = alpha * 0.85f),
+                radius = ls(sw.radius),
+                center = Offset(lx(sw.x), ly(sw.y)),
+                style = Stroke(width = sw.lineWidth.toFloat() * s * alpha.coerceAtLeast(0.3f))
+            )
         }
 
         // Projectiles
@@ -354,10 +724,10 @@ private fun ArcadeCanvas(
             val pc = Color(p.colorHex)
             drawCircle(pc, radius = ls(p.radius), center = Offset(lx(p.x), ly(p.y)))
             drawLine(
-                color = pc.copy(alpha = 0.4f),
+                color = pc.copy(alpha = 0.5f),
                 start = Offset(lx(p.x), ly(p.y)),
-                end = Offset(lx(p.x - p.vx * 0.02), ly(p.y - p.vy * 0.02)),
-                strokeWidth = 1.5f * s
+                end = Offset(lx(p.x - p.vx * 0.025), ly(p.y - p.vy * 0.025)),
+                strokeWidth = 2.0f * s
             )
         }
 
@@ -373,7 +743,7 @@ private fun ArcadeCanvas(
             nc.drawText(comp.name, lx(comp.x), ly(comp.y - 14.0), textPaint)
         }
 
-        // Hero ship
+        // Hero ship + weapon muzzle flash
         val shipPath = Path().apply {
             moveTo(lx(run.heroX), ly(500.0))
             lineTo(lx(run.heroX - 18.0), ly(536.0))
@@ -382,6 +752,14 @@ private fun ArcadeCanvas(
         }
         drawPath(shipPath, color = ElectricCyan)
         drawCircle(Color.White, radius = ls(5.0), center = Offset(lx(run.heroX), ly(516.0)))
+        if (pools.muzzleFlash > 0.0) {
+            val ma = clamp(pools.muzzleFlash / 0.08, 0.0, 1.0).toFloat()
+            drawCircle(
+                color = AcidLime.copy(alpha = ma * 0.85f),
+                radius = ls(11.0 * ma + 4.0),
+                center = Offset(lx(run.heroX), ly(496.0))
+            )
+        }
 
         // Particles
         for (p in pools.particles.items) {
@@ -399,7 +777,7 @@ private fun ArcadeCanvas(
             if (!d.active) continue
             val alpha = (clamp(d.life / 0.7, 0.0, 1.0) * 255).roundToInt()
             textPaint.textAlign = Paint.Align.CENTER
-            textPaint.isFakeBoldText = false
+            textPaint.isFakeBoldText = d.scale > 1.05
             textPaint.textSize = (12.0 * d.scale).toFloat() * s
             textPaint.color = ((d.colorHex and 0x00FFFFFFL) or (alpha.toLong() shl 24)).toInt()
             nc.drawText(d.text, lx(d.x), ly(d.y), textPaint)
@@ -416,43 +794,16 @@ private fun ArcadeCanvas(
             nc.drawText(c.text, lx(c.x), ly(c.y), textPaint)
         }
 
-        // Canvas Run Bars (bottom-left of arena so they never collide with top HUD)
-        val barY = 552.0
-        drawRect(Color(0x9909090B), Offset(lx(20.0), ly(barY)), Size(ls(220.0), ls(14.0)))
-        val hpFrac = clamp(run.hp / run.stats.maxHp, 0.0, 1.0)
-        drawRect(AcidLime, Offset(lx(20.0), ly(barY)), Size(ls(220.0 * hpFrac), ls(14.0)))
-        drawRect(AshSlate, Offset(lx(20.0), ly(barY)), Size(ls(220.0), ls(14.0)), style = Stroke(1f * s))
-        textPaint.textAlign = Paint.Align.LEFT
-        textPaint.isFakeBoldText = false
-        textPaint.textSize = 10f * s
-        textPaint.color = 0xFFF1F5F9.toInt()
-        nc.drawText("HP ${kotlin.math.ceil(run.hp).toInt()}/${run.stats.maxHp.roundToInt()}", lx(26.0), ly(barY + 11.0), textPaint)
-
-        val heat = state.hero.heat
-        val heatColor = when {
-            heat >= 150.0 -> CrimsonRed
-            heat >= 100.0 -> BrightViolet
-            else -> AcidLime
+        // Player damage border flash vignette
+        if (pools.playerHitFlash > 0.0) {
+            val hitAlpha = clamp(pools.playerHitFlash / 0.35, 0.0, 1.0).toFloat() * 0.55f
+            drawRect(
+                color = SignalRed.copy(alpha = hitAlpha),
+                topLeft = Offset.Zero,
+                size = size,
+                style = Stroke(width = 18f * s)
+            )
         }
-        drawRect(Color(0x9909090B), Offset(lx(20.0), ly(barY + 18.0)), Size(ls(220.0), ls(10.0)))
-        drawRect(heatColor, Offset(lx(20.0), ly(barY + 18.0)), Size(ls(220.0 * clamp(heat / 150.0, 0.0, 1.0)), ls(10.0)))
-        drawRect(AshSlate, Offset(lx(20.0), ly(barY + 18.0)), Size(ls(220.0), ls(10.0)), style = Stroke(1f * s))
-        textPaint.textSize = 8.5f * s
-        nc.drawText("HEAT ${heat.roundToInt()} · ${state.hero.heatState}", lx(26.0), ly(barY + 26.5), textPaint)
-
-        val bwRatio = clamp(state.hero.bandwidthUsed / state.hero.bandwidth.coerceAtLeast(1.0), 0.0, 1.0)
-        drawRect(Color(0x9909090B), Offset(lx(20.0), ly(barY + 31.0)), Size(ls(220.0), ls(7.0)))
-        drawRect(
-            if (state.hero.bandwidthUsed > state.hero.bandwidth) CrimsonRed else SpectralViolet,
-            Offset(lx(20.0), ly(barY + 31.0)),
-            Size(ls(220.0 * bwRatio), ls(7.0))
-        )
-        drawRect(AshSlate, Offset(lx(20.0), ly(barY + 31.0)), Size(ls(220.0), ls(7.0)), style = Stroke(1f * s))
-
-        textPaint.textAlign = Paint.Align.LEFT
-        textPaint.textSize = 10f * s
-        textPaint.color = 0xFFC77DFF.toInt()
-        nc.drawText("ENTROPY ${run.entropy.roundToInt()}/100", lx(260.0), ly(barY + 24.0), textPaint)
     }
 }
 
@@ -477,13 +828,11 @@ private fun HudBadges(vm: GameViewModel, uiVersion: Long, modifier: Modifier = M
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                HudBadge(
-                    run.weather.uppercase(),
-                    if (run.weather != "none") CrimsonRed else BorderBright,
-                    if (run.weather != "none") SoftRed else BoneWhite
-                )
                 HudBadge("LV ${s.hero.level}")
-                HudBadge("${s.progression.prestige.essence} ESSENCE")
+                HudBadge("${s.progression.prestige.essence} ESS")
+                if (run.weather != "none") {
+                    HudBadge(run.weather.uppercase(), CrimsonRed, SoftRed)
+                }
                 if (s.hero.heatState != "Safe") {
                     HudBadge(
                         s.hero.heatState.uppercase(),
@@ -491,18 +840,11 @@ private fun HudBadges(vm: GameViewModel, uiVersion: Long, modifier: Modifier = M
                         if (s.hero.heatState == "Meltdown") SoftRed else AcidLime
                     )
                 }
-            }
-            if (run.chaos != null || run.prophecy != null) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    run.chaos?.let {
-                        HudBadge("CHAOS ${it.level}: ${it.name}", NeonMagenta, BrightViolet)
-                    }
-                    run.prophecy?.let {
-                        HudBadge("${it.def.name} (${kotlin.math.ceil(it.timer).toInt()}s)", SpectralViolet, BrightViolet)
-                    }
+                run.chaos?.let {
+                    HudBadge("C${it.level}:${it.name}", NeonMagenta, BrightViolet)
+                }
+                run.prophecy?.let {
+                    HudBadge("${it.def.name} ${ceil(it.timer).toInt()}s", SpectralViolet, BrightViolet)
                 }
             }
         } else {
@@ -545,26 +887,46 @@ private fun HudBadge(
 }
 
 @Composable
-private fun TelemetryPanel(vm: GameViewModel, uiVersion: Long) {
+private fun TelemetryPanel(
+    vm: GameViewModel,
+    uiVersion: Long,
+    expanded: Boolean,
+    onToggle: () -> Unit
+) {
     val s = remember(uiVersion) { vm.state }
     val p = vm.pools
     val entityCount = p.enemies.activeCount + p.projectiles.activeCount + p.gates.activeCount + p.particles.activeCount
-    val pHit = (p.projectiles.hitRate * 100).roundToInt()
-    val eHit = (p.enemies.hitRate * 100).roundToInt()
-    val gHit = (p.gates.hitRate * 100).roundToInt()
 
-    Column(horizontalAlignment = Alignment.End) {
-        Text("FPS: 240 (DELUSIONAL)", color = NeonMagenta, fontSize = 9.sp, lineHeight = 12.sp)
-        Text("REAL FPS: ${vm.realFps}", color = TelemetryGreen, fontSize = 9.sp, lineHeight = 12.sp)
-        Text("THERMAL: LIQUID NITROGEN", color = TelemetryGreen, fontSize = 9.sp, lineHeight = 12.sp)
-        Text("ACTIVE SYSTEMS: ALL OF THEM", color = TelemetryGreen, fontSize = 9.sp, lineHeight = 12.sp)
-        Text("ENTITIES: $entityCount", color = TelemetryGreen, fontSize = 9.sp, lineHeight = 12.sp)
-        Text("POOL HIT: P$pHit% E$eHit% G$gHit%", color = TelemetryGreen, fontSize = 9.sp, lineHeight = 12.sp)
+    Column(
+        horizontalAlignment = Alignment.End,
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(4.dp))
+            .background(ObsidianPanel.copy(alpha = 0.80f))
+            .border(1.dp, AshSlate, RoundedCornerShape(4.dp))
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 7.dp, vertical = 4.dp)
+            .testTag("telemetry_toggle")
+    ) {
         Text(
-            "RUN: ${if (s.run?.active == true) "ACTIVE" else "IDLE"}",
+            text = "${vm.realFps} FPS · $entityCount ENT ${if (expanded) "▾" else "▸"}",
             color = TelemetryGreen,
             fontSize = 9.sp,
-            lineHeight = 12.sp
+            fontWeight = FontWeight.Bold
         )
+        if (expanded) {
+            val pHit = (p.projectiles.hitRate * 100).roundToInt()
+            val eHit = (p.enemies.hitRate * 100).roundToInt()
+            val gHit = (p.gates.hitRate * 100).roundToInt()
+            Text("DELUSIONAL: 240 FPS", color = NeonMagenta, fontSize = 9.sp, lineHeight = 12.sp)
+            Text("THERMAL: LIQUID NITROGEN", color = TelemetryGreen, fontSize = 9.sp, lineHeight = 12.sp)
+            Text("POOL: P$pHit% E$eHit% G$gHit%", color = TelemetryGreen, fontSize = 9.sp, lineHeight = 12.sp)
+            Text(
+                "RUN: ${if (s.run?.active == true) "ACTIVE" else "IDLE"}",
+                color = MutedAsh,
+                fontSize = 9.sp,
+                lineHeight = 12.sp
+            )
+        }
     }
 }

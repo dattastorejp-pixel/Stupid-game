@@ -86,12 +86,14 @@ object CombatSystem {
             if (reaction != null) {
                 dmg *= reaction.mult
                 pools.spawnCallout(e.x, e.y - 16.0, "${reaction.name}!", reaction.colorHex, 1.4)
+                pools.spawnShockwave(e.x, e.y, max(48.0, reaction.aoe), reaction.colorHex, 3.0, 0.34)
                 AudioEngine.zap()
                 if (reaction.aoe > 0.0) {
                     for (o in pools.enemies.items) {
                         if (!o.active || o === e || o.dead) continue
                         if (hypot(o.x - e.x, o.y - e.y) < reaction.aoe) {
                             o.hp -= dmg * 0.5
+                            o.hitFlash = 0.12
                             if (o.hp <= 0.0) killEnemy(state, o, pools, bus)
                         }
                     }
@@ -101,6 +103,17 @@ object CombatSystem {
             applyStatus(e, elem, 3.0)
         }
         e.hp -= dmg
+        e.hitFlash = 0.14
+        pools.spawnParticles(
+            e.x,
+            e.y,
+            if (crit) 0xFFFFFF66L else e.colorHex,
+            if (crit) 6 else 3,
+            if (crit) 180.0 else 110.0
+        )
+        if (crit) {
+            pools.spawnShockwave(e.x, e.y, 32.0, 0xFFFFFF66L, 2.0, 0.2)
+        }
         pools.spawnDamageNumber(
             e.x + (Random.nextDouble() - 0.5) * 20.0,
             e.y,
@@ -137,6 +150,9 @@ object CombatSystem {
             dmg -= abs
         }
         run.hp -= dmg
+        pools.playerHitFlash = 0.35
+        pools.screenShake = max(pools.screenShake, 0.22)
+        pools.spawnShockwave(run.heroX, 516.0, 56.0, 0xFFFF2E4CL, 3.0, 0.26)
         pools.spawnDamageNumber(run.heroX, 500.0, "-${dmg.roundToInt()}", 0xFFFF6666L, 1.2)
         AudioEngine.hit()
         if (run.hp <= 0.0) {
@@ -155,7 +171,16 @@ object CombatSystem {
         run.score += (e.xp * run.multiplier).roundToInt()
         BuildSystem.gainXP(state, e.xp * run.stats.xpMult, bus)
         BuildSystem.gainJobXP(state, 2.0)
-        pools.spawnParticles(e.x, e.y, e.colorHex, 8)
+        pools.spawnParticles(e.x, e.y, e.colorHex, if (e.isBoss) 24 else 12, if (e.isBoss) 240.0 else 150.0)
+        pools.spawnShockwave(
+            e.x,
+            e.y,
+            if (e.isBoss) 115.0 else 40.0,
+            e.colorHex,
+            if (e.isBoss) 4.0 else 2.2,
+            if (e.isBoss) 0.45 else 0.28
+        )
+        if (e.isBoss) pools.screenShake = max(pools.screenShake, 0.38)
         pools.spawnDamageNumber(e.x, e.y - 10.0, "+${e.xp.roundToInt()}", 0xFF66FF66L)
         state.world.bestiary[e.type] = (state.world.bestiary[e.type] ?: 0) + 1
         state.progression.codex["codex_${e.type}"] = true
@@ -183,6 +208,7 @@ object CombatSystem {
 
     fun tickStatuses(state: GameState, e: Enemy, dt: Double, pools: FxPools, bus: EventBus) {
         if (!e.active || e.dead) return
+        if (e.hitFlash > 0.0) e.hitFlash = max(0.0, e.hitFlash - dt)
         val iter = e.elems.entries.iterator()
         while (iter.hasNext()) {
             val entry = iter.next()

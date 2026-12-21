@@ -120,11 +120,12 @@ data class SupportGemInstance(
     val uid: String,
     val id: String,
     val name: String,
-    val effect: StatDelta = StatDelta(),
-    val addProj: Int = 0,
-    val addPierce: Int = 0,
-    val addChain: Int = 0,
-    val addEcho: Int = 0
+    var level: Int = 1,
+    var effect: StatDelta = StatDelta(),
+    var addProj: Int = 0,
+    var addPierce: Int = 0,
+    var addChain: Int = 0,
+    var addEcho: Int = 0
 )
 
 @Serializable

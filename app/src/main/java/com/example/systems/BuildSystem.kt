@@ -475,11 +475,42 @@ object BuildSystem {
         return true
     }
 
+    const val MAX_SUPPORT_LEVEL = 5
+
+    fun supportUpgradeCost(level: Int): Double = 15.0 * level
+
+    fun supportSalvageRefund(level: Int): Double = floor(15.0 * level * (level + 1) / 4.0)
+
+    fun upgradeSupport(state: GameState, gemUid: String, supportUid: String): Boolean {
+        val gem = state.hero.gems.find { it.uid == gemUid } ?: return false
+        val sup = gem.supports.find { it.uid == supportUid } ?: return false
+        if (sup.level >= MAX_SUPPORT_LEVEL) return false
+        val cost = supportUpgradeCost(sup.level)
+        if (state.idle.resources.raw < cost) return false
+        val template = SUPPORT_LIBRARY.find { it.id == sup.id } ?: return false
+        state.idle.resources.raw -= cost
+        sup.level++
+        sup.addProj = template.addProj * sup.level
+        sup.addPierce = template.addPierce * sup.level
+        sup.addChain = template.addChain * sup.level
+        sup.addEcho = template.addEcho * sup.level
+        sup.effect = when (sup.id) {
+            "echo" -> template.effect.copy(
+                dmgMult = template.effect.dmgMult + 0.04 * (sup.level - 1)
+            )
+            else -> template.effect.copy(
+                dmgMult = (template.effect.dmgMult + 0.01 * (sup.level - 1)).coerceAtMost(0.0)
+            )
+        }
+        syncHeroVitals(state)
+        return true
+    }
+
     fun removeSupport(state: GameState, gemUid: String, supportUid: String): Boolean {
         val gem = state.hero.gems.find { it.uid == gemUid } ?: return false
         val support = gem.supports.find { it.uid == supportUid } ?: return false
         gem.supports.remove(support)
-        state.idle.resources.raw += 7.0
+        state.idle.resources.raw += supportSalvageRefund(support.level)
         syncHeroVitals(state)
         return true
     }

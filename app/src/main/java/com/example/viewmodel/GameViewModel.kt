@@ -369,6 +369,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun upgradeSupport(gemUid: String, supportUid: String) {
+        if (BuildSystem.upgradeSupport(state, gemUid, supportUid)) {
+            saveNow()
+            refreshUi()
+        }
+    }
+
     fun levelGem(gemUid: String) {
         if (BuildSystem.levelGem(state, gemUid)) saveNow()
         refreshUi()

@@ -48,8 +48,12 @@ import com.example.ui.components.ButtonTone
 import com.example.ui.components.CyberButton
 import com.example.ui.components.KeyValRow
 import com.example.ui.components.MiniNote
+import com.example.ui.components.PillBadge
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.VoidPanelCard
+import com.example.ui.components.formatSignedPct
+import com.example.ui.components.gemIconRes
+import com.example.ui.components.weaponIconRes
 import com.example.ui.theme.AcidLime
 import com.example.ui.theme.AshSlate
 import com.example.ui.theme.BoneWhite
@@ -64,7 +68,6 @@ import com.example.ui.theme.SoftCyan
 import com.example.ui.theme.SpectralViolet
 import com.example.ui.theme.VoidBlack
 import com.example.viewmodel.GameViewModel
-import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -89,52 +92,55 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
         )
         SectionHeader("Hero Core")
     }
-    KeyValRow("Hero Level", "${s.hero.level} · ${floor(s.hero.xp).toInt()}/${s.hero.xpNext.toInt()} XP")
-    KeyValRow("Job Level", "${s.hero.jobLevel} · ${floor(s.hero.jobXp).toInt()}/${s.hero.jobXpNext.toInt()} XP")
-    KeyValRow("Passive Points", s.hero.passivePoints.toString())
-    KeyValRow("Attribute Points", s.hero.attributePoints.toString())
-    KeyValRow("Job Points", s.hero.jobPoints.toString())
-    KeyValRow("Max HP", st.maxHp.roundToInt().toString())
-    KeyValRow("Damage / Fire Rate", "×${String.format("%.2f", st.dmgMult)} / ×${String.format("%.2f", st.rateMult)}")
-    KeyValRow("Heat / Movement", "×${String.format("%.2f", st.heatMult)} / ×${String.format("%.2f", st.moveMult)}")
-    KeyValRow("XP / Luck", "×${String.format("%.2f", st.xpMult)} / ×${String.format("%.2f", st.luckMult)}")
-    KeyValRow("Crit / Dodge", "${String.format("%.1f", st.crit * 100)}% / ${String.format("%.1f", st.dodge * 100)}%")
-    KeyValRow("Armor / Evasion / Ward", "${st.armor.roundToInt()} / ${st.evasion.roundToInt()} / ${st.ward.roundToInt()}")
-    KeyValRow("Projectile Mods", "Multi +${st.multishot} · Pierce +${st.pierce}")
-    KeyValRow("Fire / Ice / Lightning", "×${String.format("%.2f", st.elemMult["fire"] ?: 1.0)} · ×${String.format("%.2f", st.elemMult["ice"] ?: 1.0)} · ×${String.format("%.2f", st.elemMult["lightning"] ?: 1.0)}")
-    KeyValRow("Lightning Chain / Bounce", "+${st.chain} · +${st.bounce}")
-    KeyValRow("Crafting Stock", "$rawStock RAW")
+    VoidPanelCard(capDp = 22.dp, contentPadding = 12.dp, modifier = Modifier.fillMaxWidth()) {
+        KeyValRow("Hero Level", "${s.hero.level} · ${floor(s.hero.xp).toInt()}/${s.hero.xpNext.toInt()} XP")
+        KeyValRow("Job Level", "${s.hero.jobLevel} · ${floor(s.hero.jobXp).toInt()}/${s.hero.jobXpNext.toInt()} XP")
+        KeyValRow("Passive / Attribute / Job Pts", "${s.hero.passivePoints} / ${s.hero.attributePoints} / ${s.hero.jobPoints}")
+        KeyValRow("Max HP", st.maxHp.roundToInt().toString())
+        KeyValRow("Damage / Fire Rate", "×${String.format("%.2f", st.dmgMult)} / ×${String.format("%.2f", st.rateMult)}")
+        KeyValRow("Heat / Movement", "×${String.format("%.2f", st.heatMult)} / ×${String.format("%.2f", st.moveMult)}")
+        KeyValRow("XP / Luck", "×${String.format("%.2f", st.xpMult)} / ×${String.format("%.2f", st.luckMult)}")
+        KeyValRow("Crit / Dodge", "${String.format("%.1f", st.crit * 100)}% / ${String.format("%.1f", st.dodge * 100)}%")
+        KeyValRow("Armor / Evasion / Ward", "${st.armor.roundToInt()} / ${st.evasion.roundToInt()} / ${st.ward.roundToInt()}")
+        KeyValRow("Projectile Mods", "Multi +${st.multishot} · Pierce +${st.pierce} · Chain +${st.chain} · Bounce +${st.bounce}")
+        KeyValRow("Fire / Ice / Lightning", "×${String.format("%.2f", st.elemMult["fire"] ?: 1.0)} · ×${String.format("%.2f", st.elemMult["ice"] ?: 1.0)} · ×${String.format("%.2f", st.elemMult["lightning"] ?: 1.0)}")
+        KeyValRow("Crafting Stock", "$rawStock RAW")
+    }
 
     SectionHeader("Attribute Allocation · 2 points per level")
-    Text(
-        "Each attribute has a distinct combat effect. Spend points here; attributes are saved immediately.",
-        color = SoftCyan,
-        fontSize = 10.sp
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        for (stat in STAT_NAMES) {
-            val value = s.hero.stats[stat] ?: 5
-            Column(
-                modifier = Modifier
-                    .background(PanelBg, RoundedCornerShape(4.dp))
-                    .border(1.dp, BorderBlue, RoundedCornerShape(4.dp))
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text("$stat  $value", color = NeonCyan, fontSize = 11.sp)
-                if (s.hero.attributePoints > 0 && value < 100) {
-                    CyberButton("+1", tone = ButtonTone.GREEN) { vm.allocateHeroStat(stat) }
-                } else {
-                    MiniNote(if (value >= 100) "MAX" else "NO POINTS")
+    VoidPanelCard(capDp = 22.dp, contentPadding = 12.dp, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            "Each attribute has a distinct combat effect. Spend points here; attributes are saved immediately.",
+            color = SoftCyan,
+            fontSize = 10.sp
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (stat in STAT_NAMES) {
+                val value = s.hero.stats[stat] ?: 5
+                Column(
+                    modifier = Modifier
+                        .background(PanelBg, RoundedCornerShape(4.dp))
+                        .border(1.dp, BorderBlue, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text("$stat  $value", color = NeonCyan, fontSize = 11.sp)
+                    if (s.hero.attributePoints > 0 && value < 100) {
+                        CyberButton("+1", tone = ButtonTone.GREEN) { vm.allocateHeroStat(stat) }
+                    } else {
+                        MiniNote(if (value >= 100) "MAX" else "NO POINTS")
+                    }
                 }
             }
         }
     }
 
     SectionHeader("Combat Passive Tree · ${s.hero.passives.size}/${PASSIVE_TREE.nodes.size - 1} allocated")
-    Text("Build direct combat power: attack, defense, attack speed, multishot, pierce, fire, ice, lightning, chain and bounce. Attributes remain in Attribute Allocation above.", color = SoftCyan, fontSize = 10.sp)
-    PassiveTreeCanvas(vm, refreshVersion)
+    VoidPanelCard(capDp = 22.dp, contentPadding = 12.dp, modifier = Modifier.fillMaxWidth()) {
+        Text("Build direct combat power: attack, defense, attack speed, multishot, pierce, fire, ice, lightning, chain and bounce. Attributes remain in Attribute Allocation above.", color = SoftCyan, fontSize = 10.sp)
+        PassiveTreeCanvas(vm, refreshVersion)
+    }
 
     SectionHeader("Weapon Loadout · 5 slots")
     Text("Job Points upgrade weapons. Each upgrade increases that weapon's base damage by 15%.", color = SoftCyan, fontSize = 10.sp)
@@ -294,24 +300,57 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
             }
             CyberButton("SALVAGE GEM · +15R", tone = ButtonTone.GOLD) { vm.removeGem(g.uid) }
             for (sup in g.supports) {
-                Row(
+                val maxLv = BuildSystem.MAX_SUPPORT_LEVEL
+                val isMax = sup.level >= maxLv
+                val upCost = BuildSystem.supportUpgradeCost(sup.level).toInt()
+                val canUpgradeSup = !isMax && resources.raw >= upCost
+                val refund = BuildSystem.supportSalvageRefund(sup.level).toInt()
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(PanelBg, RoundedCornerShape(4.dp))
                         .border(1.dp, BorderBlue, RoundedCornerShape(4.dp))
-                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
-                        Text("LINKED: ${sup.name}", color = SoftCyan, fontSize = 10.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            supportEffectText(sup.effect, sup.addProj, sup.addPierce, sup.addChain, sup.addEcho),
-                            color = AcidLime,
+                            "LINKED: ${sup.name} · Lv${sup.level}/$maxLv",
+                            color = SoftCyan,
                             fontSize = 10.sp
                         )
+                        if (isMax) {
+                            PillBadge("MAX", status = true)
+                        }
                     }
-                    CyberButton("UNLINK · +7R") { vm.removeSupport(g.uid, sup.uid) }
+                    Text(
+                        supportEffectText(sup.effect, sup.addProj, sup.addPierce, sup.addChain, sup.addEcho),
+                        color = AcidLime,
+                        fontSize = 10.sp
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (!isMax) {
+                            CyberButton(
+                                text = "LV+ · ${upCost}R",
+                                tone = if (canUpgradeSup) ButtonTone.GREEN else ButtonTone.DEFAULT,
+                                enabled = canUpgradeSup,
+                                modifier = Modifier.weight(1f)
+                            ) { vm.upgradeSupport(g.uid, sup.uid) }
+                        }
+                        CyberButton(
+                            text = "UNLINK · +${refund}R",
+                            tone = ButtonTone.RED,
+                            modifier = Modifier.weight(1f)
+                        ) { vm.removeSupport(g.uid, sup.uid) }
+                    }
                 }
             }
         }
@@ -362,7 +401,7 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
     }
 
     SectionHeader("Support Gems · 3 links per skill")
-    MiniNote("Each support costs 15 RAW (Stock: ${rawStock} RAW). A support can only be linked once per skill.")
+    MiniNote("Each support costs 15 RAW (Stock: ${rawStock} RAW) and can be upgraded up to Lv${BuildSystem.MAX_SUPPORT_LEVEL} with RAW.")
     if (s.hero.gems.isEmpty()) {
         MiniNote("Craft a skill gem above to link supports:")
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -435,15 +474,6 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
     }
 }
 
-private fun formatSignedPct(v: Double): String {
-    val pct = v * 100.0
-    val formatted = if (abs(pct - pct.roundToInt()) < 0.05) {
-        pct.roundToInt().toString()
-    } else {
-        String.format("%.1f", pct)
-    }
-    return if (pct >= 0.0) "+$formatted%" else "$formatted%"
-}
 
 private fun weaponModEffectText(modId: String): String = when (modId) {
     "multishot" -> "+1 shot"
@@ -502,24 +532,6 @@ private fun gemCombinedEffectText(g: GemInstance): String {
     return parts.joinToString(" · ")
 }
 
-private fun weaponIconRes(arch: String): Int = when (arch) {
-    "rifle" -> R.drawable.ic_weapon_rifle
-    "shotgun" -> R.drawable.ic_weapon_shotgun
-    "beam" -> R.drawable.ic_weapon_beam
-    "arc" -> R.drawable.ic_weapon_arc
-    "plasma" -> R.drawable.ic_weapon_plasma
-    else -> R.drawable.ic_core_overclock
-}
-
-private fun gemIconRes(gemId: String): Int = when (gemId) {
-    "fireball" -> R.drawable.ic_gem_fireball
-    "frostbolt" -> R.drawable.ic_gem_frostbolt
-    "shock" -> R.drawable.ic_gem_shock
-    "void" -> R.drawable.ic_gem_void
-    "true" -> R.drawable.ic_gem_true
-    "phys" -> R.drawable.ic_gem_phys
-    else -> R.drawable.ic_core_overclock
-}
 
 @Composable
 private fun PassiveTreeCanvas(vm: GameViewModel, refreshVersion: Long) {

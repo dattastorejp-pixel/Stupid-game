@@ -98,6 +98,7 @@ class Enemy : Poolable {
     var phase: Int = 0
     var dead: Boolean = false
     var eliteName: String = ""
+    var hitFlash: Double = 0.0
 }
 
 class Gate : Poolable {
@@ -149,6 +150,18 @@ class Callout : Poolable {
     var scale: Double = 1.0
 }
 
+class Shockwave : Poolable {
+    override var active: Boolean = false
+    var x: Double = 0.0
+    var y: Double = 0.0
+    var radius: Double = 6.0
+    var maxRadius: Double = 40.0
+    var life: Double = 0.0
+    var maxLife: Double = 0.25
+    var colorHex: Long = 0xFFFFFFFFL
+    var lineWidth: Double = 2.5
+}
+
 class FxPools {
     val projectiles = Pool(640) { Projectile() }
     val enemies = Pool(192) { Enemy() }
@@ -156,11 +169,20 @@ class FxPools {
     val damageNumbers = Pool(256) { DamageNumber() }
     val particles = Pool(640) { Particle() }
     val callouts = Pool(96) { Callout() }
+    val shockwaves = Pool(96) { Shockwave() }
+
+    var screenShake: Double = 0.0
+    var playerHitFlash: Double = 0.0
+    var muzzleFlash: Double = 0.0
 
     fun resetRunPools() {
         projectiles.reset()
         enemies.reset()
         gates.reset()
+        shockwaves.reset()
+        screenShake = 0.0
+        playerHitFlash = 0.0
+        muzzleFlash = 0.0
     }
 
     fun spawnParticles(x: Double, y: Double, colorHex: Long, count: Int = 6, speed: Double = 140.0) {
@@ -213,7 +235,40 @@ class FxPools {
         c.scale = scale
     }
 
+    fun spawnShockwave(
+        x: Double,
+        y: Double,
+        maxRadius: Double = 48.0,
+        colorHex: Long = 0xFFFFFFFFL,
+        lineWidth: Double = 2.5,
+        life: Double = 0.28
+    ) {
+        val sw = shockwaves.acquire() ?: return
+        sw.x = x
+        sw.y = y
+        sw.radius = 6.0
+        sw.maxRadius = maxRadius
+        sw.life = life
+        sw.maxLife = life
+        sw.colorHex = colorHex
+        sw.lineWidth = lineWidth
+    }
+
     fun tickFx(dt: Double) {
+        if (screenShake > 0.0) screenShake = (screenShake - dt).coerceAtLeast(0.0)
+        if (playerHitFlash > 0.0) playerHitFlash = (playerHitFlash - dt).coerceAtLeast(0.0)
+        if (muzzleFlash > 0.0) muzzleFlash = (muzzleFlash - dt).coerceAtLeast(0.0)
+
+        for (sw in shockwaves.items) {
+            if (!sw.active) continue
+            sw.life -= dt
+            if (sw.life <= 0.0) {
+                shockwaves.release(sw)
+                continue
+            }
+            val progress = (1.0 - sw.life / sw.maxLife.coerceAtLeast(0.01)).coerceIn(0.0, 1.0)
+            sw.radius = 6.0 + (sw.maxRadius - 6.0) * progress
+        }
         for (p in particles.items) {
             if (!p.active) continue
             p.life -= dt

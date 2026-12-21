@@ -152,6 +152,7 @@ object BridgeSystem {
         e.phase = 0
         e.affixes.clear()
         e.eliteName = ""
+        e.hitFlash = 0.0
 
         if (Random.nextDouble() < 0.15 + tier * 0.05) {
             val af = AFFIXES.random()
@@ -215,6 +216,7 @@ object BridgeSystem {
         e.phase = 1
         e.affixes.clear()
         e.eliteName = if (isParadox) "PARADOX BOSS" else "BOSS"
+        e.hitFlash = 0.0
         run.boss = e
         run.bossCd = 70.0
         pools.spawnCallout(
@@ -305,10 +307,10 @@ object BridgeSystem {
         val heatMult = s.heatMult * (if (run.weather == "blackout") 2.0 else 1.0)
         if (h.heatState == "Meltdown") return
 
-        val gemProj = h.gems.sumOf { g -> g.supports.count { it.id == "multishot" } }
-        val gemPierce = h.gems.sumOf { g -> g.supports.count { it.id == "pierce" } }
-        val gemChain = h.gems.sumOf { g -> g.supports.count { it.id == "chain" } }
-        val gemEcho = h.gems.sumOf { g -> g.supports.count { it.id == "echo" } }
+        val gemProj = h.gems.sumOf { g -> g.supports.sumOf { it.addProj } }
+        val gemPierce = h.gems.sumOf { g -> g.supports.sumOf { it.addPierce } }
+        val gemChain = h.gems.sumOf { g -> g.supports.sumOf { it.addChain } }
+        val gemEcho = h.gems.sumOf { g -> g.supports.sumOf { it.addEcho } }
 
         val projCount = arch.proj + s.multishot + (if ("multishot" in w.mods) 1 else 0) + gemProj
         val pierce = arch.pierce + s.pierce + (if ("pierce" in w.mods) 1 else 0) + gemPierce
@@ -344,6 +346,7 @@ object BridgeSystem {
         }
         h.heat += arch.heat * heatMult
         run.shotThisFrame = true
+        pools.muzzleFlash = 0.08
         AudioEngine.shoot()
     }
 
@@ -495,6 +498,7 @@ object BridgeSystem {
                                 if (!o.active || o.dead || o === e || chained >= p.chain) continue
                                 if (hypot(o.x - e.x, o.y - e.y) < 140.0) {
                                     CombatSystem.damageEnemy(state, o, p.dmg * 0.6, "lightning", pools, bus)
+                                    pools.spawnParticles(o.x, o.y, 0xFF66FFFFL, 3, 90.0)
                                     chained++
                                 }
                             }
@@ -606,6 +610,8 @@ object BridgeSystem {
                 e.dmg *= 1.5
                 e.fireCd = 0.4
                 pools.spawnCallout(e.x, e.y - 40.0, "PHASE 2!", 0xFFFF8888L, 1.6)
+                pools.spawnShockwave(e.x, e.y, 130.0, 0xFFFF2E4CL, 4.0, 0.45)
+                pools.screenShake = max(pools.screenShake, 0.25)
                 AudioEngine.bassDrop()
             }
             if (e.y > LOGICAL_H + 60.0) {

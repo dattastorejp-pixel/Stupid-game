@@ -175,6 +175,7 @@ object CompanionsSystem {
         val run = state.run
         if (run != null) run.hp = min(run.stats.maxHp, run.hp + 30.0)
         AudioEngine.fanfare()
+        pools.spawnShockwave(run?.heroX ?: 480.0, 512.0, 150.0, 0xFFB8FF3BL, 3.5, 0.38)
         pools.spawnCallout(run?.heroX ?: 480.0, 460.0, "REBOOT PULSE!", 0xFF66CCFFL, 1.5)
         return true
     }

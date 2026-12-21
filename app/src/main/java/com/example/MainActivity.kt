@@ -17,7 +17,6 @@ import com.example.ui.ArcadeArenaScreen
 import com.example.ui.GameModals
 import com.example.ui.MainMenuScreen
 import com.example.ui.MetaProgressionScreen
-import com.example.ui.SystemsDrawerOverlay
 import com.example.ui.theme.AdsGameTheme
 import com.example.viewmodel.AppScreen
 import com.example.viewmodel.GameViewModel
@@ -54,10 +53,7 @@ class MainActivity : ComponentActivity() {
                             onExit = { finish() }
                         )
                         AppScreen.META_PROGRESSION -> MetaProgressionScreen(vm = vm)
-                        AppScreen.GAME_PLAY -> {
-                            ArcadeArenaScreen(vm = vm)
-                            SystemsDrawerOverlay(vm = vm)
-                        }
+                        AppScreen.GAME_PLAY -> ArcadeArenaScreen(vm = vm)
                     }
                     GameModals(vm = vm)
                 }

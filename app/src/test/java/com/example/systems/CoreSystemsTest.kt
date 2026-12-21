@@ -284,4 +284,29 @@ class CoreSystemsTest {
         assertEquals(1, killEvents.size)
         assertTrue(enemy.dead)
     }
+
+    @Test
+    fun linkedSupportGemsCanBeUpgradedUpToMaxLevel() {
+        val state = GameState()
+        state.idle.resources.raw = 200.0
+        val gem = BuildSystem.addGem(state, "fireball")!!
+        assertTrue(BuildSystem.addSupport(state, gem.uid, "multishot"))
+        val sup = gem.supports.first()
+
+        assertEquals(1, sup.level)
+        assertEquals(1, sup.addProj)
+        assertEquals(-0.05, sup.effect.dmgMult, 0.000000001)
+
+        repeat(4) {
+            assertTrue(BuildSystem.upgradeSupport(state, gem.uid, sup.uid))
+        }
+        assertFalse(BuildSystem.upgradeSupport(state, gem.uid, sup.uid))
+        assertEquals(BuildSystem.MAX_SUPPORT_LEVEL, sup.level)
+        assertEquals(5, sup.addProj)
+        assertEquals(-0.01, sup.effect.dmgMult, 0.000000001)
+        assertEquals(5.0, state.idle.resources.raw, 0.000000001)
+
+        assertTrue(BuildSystem.removeSupport(state, gem.uid, sup.uid))
+        assertEquals(117.0, state.idle.resources.raw, 0.000000001)
+    }
 }

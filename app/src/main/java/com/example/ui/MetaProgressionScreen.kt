@@ -41,6 +41,7 @@ import com.example.ui.components.ButtonTone
 import com.example.ui.components.CyberButton
 import com.example.ui.components.MiniNote
 import com.example.ui.components.VoidPanelCard
+import com.example.ui.systems.BridgeTabContent
 import com.example.ui.systems.CodexTabContent
 import com.example.ui.systems.HabitatTabContent
 import com.example.ui.systems.HeroTabContent
@@ -63,7 +64,7 @@ fun MetaProgressionScreen(vm: GameViewModel) {
     val uiVer by vm.uiVersion.collectAsStateWithLifecycle()
     val state = remember(uiVer) { vm.state }
 
-    val metaTabs = DRAWER_TABS.filter { it.id != "bridge" }
+    val metaTabs = DRAWER_TABS
     val isHub = activeTab == "meta_home"
     val currentTab = activeTab
 
@@ -163,6 +164,7 @@ fun MetaProgressionScreen(vm: GameViewModel) {
                             for (tab in menuRow) {
                                 val unlocked = MetaSystem.isUnlocked(state, tab.unlockKey)
                                 val title = when (tab.id) {
+                                    "bridge" -> "BRIDGE / CHAOS"
                                     "hero" -> "HERO / TREE"
                                     "neural" -> "NEURAL / 5×5"
                                     "squad" -> "SQUAD / DRONE"
@@ -173,6 +175,7 @@ fun MetaProgressionScreen(vm: GameViewModel) {
                                     else -> tab.label.uppercase()
                                 }
                                 val description = when (tab.id) {
+                                    "bridge" -> "Chaos levels, patrons and world state"
                                     "hero" -> "Attributes, passive tree and hero builds"
                                     "neural" -> "Neural grid, sockets and implants"
                                     "squad" -> "Companions, drones and formations"
@@ -247,6 +250,7 @@ fun MetaProgressionScreen(vm: GameViewModel) {
                         }
                     } else {
                         when (currentTab) {
+                            "bridge" -> BridgeTabContent(vm, uiVer)
                             "hero" -> HeroTabContent(vm, uiVer)
                             "neural" -> NeuralTabContent(vm, uiVer)
                             "squad" -> SquadTabContent(vm, uiVer)

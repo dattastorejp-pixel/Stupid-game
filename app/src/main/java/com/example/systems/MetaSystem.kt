@@ -70,9 +70,13 @@ object MetaSystem {
         if (run.entropy < 50.0) return false
         val dmg = run.entropy * 2.0
         run.entropy = 0.0
+        pools.spawnShockwave(run.heroX, 500.0, 440.0, 0xFF9D4EDDL, 5.0, 0.45)
+        pools.screenShake = kotlin.math.max(pools.screenShake, 0.30)
         for (e in pools.enemies.items) {
             if (!e.active || e.dead) continue
             e.hp -= dmg
+            e.hitFlash = 0.14
+            pools.spawnParticles(e.x, e.y, 0xFFC77DFFL, 4, 130.0)
             if (e.hp <= 0.0) {
                 CombatSystem.killEnemy(state, e, pools, bus)
             }

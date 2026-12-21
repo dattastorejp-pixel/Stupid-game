@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -46,6 +45,7 @@ import com.example.systems.MetaSystem
 import com.example.ui.components.ButtonTone
 import com.example.ui.components.CyberButton
 import com.example.ui.components.MiniNote
+import com.example.ui.components.VoidPanelCard
 import com.example.ui.systems.BridgeTabContent
 import com.example.ui.systems.CodexTabContent
 import com.example.ui.systems.HabitatTabContent
@@ -54,15 +54,14 @@ import com.example.ui.systems.NeuralTabContent
 import com.example.ui.systems.PrestigeTabContent
 import com.example.ui.systems.SquadTabContent
 import com.example.ui.systems.WorldTabContent
-import com.example.ui.theme.BorderBlue
+import com.example.ui.theme.AcidLime
+import com.example.ui.theme.AshSlate
+import com.example.ui.theme.BoneWhite
 import com.example.ui.theme.DrawerBg
-import com.example.ui.theme.ElectricCyan
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.SoftCyan
-import com.example.ui.theme.TabActiveBg
+import com.example.ui.theme.MutedAsh
+import com.example.ui.theme.ObsidianPanel
 import com.example.ui.theme.TabBg
 import com.example.viewmodel.GameViewModel
-
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -90,7 +89,7 @@ fun SystemsDrawerOverlay(vm: GameViewModel) {
                     .widthIn(max = 460.dp)
                     .fillMaxWidth(0.92f)
                     .background(DrawerBg)
-                    .border(1.dp, BorderBlue)
+                    .border(1.dp, AshSlate)
                     .statusBarsPadding()
                     .navigationBarsPadding()
             ) {
@@ -98,16 +97,25 @@ fun SystemsDrawerOverlay(vm: GameViewModel) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .background(ObsidianPanel)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "▤ ${stringResource(R.string.drawer_toggle)}",
-                        color = NeonCyan,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column {
+                        Text(
+                            text = "▤ ${stringResource(R.string.drawer_toggle).uppercase()}",
+                            color = BoneWhite,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp
+                        )
+                        Text(
+                            text = "LV ${state.hero.level} · ${state.progression.prestige.essence} ESS · ${state.idle.resources.raw.toInt()} RAW",
+                            color = AcidLime,
+                            fontSize = 10.sp
+                        )
+                    }
                     CyberButton(
                         text = "✕ CLOSE",
                         tone = ButtonTone.RED,
@@ -121,8 +129,9 @@ fun SystemsDrawerOverlay(vm: GameViewModel) {
                 FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, BorderBlue)
-                        .padding(4.dp),
+                        .background(ObsidianPanel.copy(alpha = 0.85f))
+                        .border(1.dp, AshSlate)
+                        .padding(5.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -133,11 +142,14 @@ fun SystemsDrawerOverlay(vm: GameViewModel) {
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .background(if (selected) TabActiveBg else TabBg, RoundedCornerShape(3.dp))
+                                .background(
+                                    if (selected) Color(0xFF14200B) else TabBg,
+                                    RoundedCornerShape(4.dp)
+                                )
                                 .border(
                                     1.dp,
-                                    if (selected) ElectricCyan else BorderBlue,
-                                    RoundedCornerShape(3.dp)
+                                    if (selected) AcidLime else AshSlate,
+                                    RoundedCornerShape(4.dp)
                                 )
                                 .clickable { vm.selectTab(tab.id) }
                                 .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -145,7 +157,7 @@ fun SystemsDrawerOverlay(vm: GameViewModel) {
                         ) {
                             Text(
                                 text = tab.label,
-                                color = if (selected) NeonCyan else SoftCyan,
+                                color = if (selected) AcidLime else MutedAsh,
                                 fontSize = 10.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                             )
@@ -164,7 +176,9 @@ fun SystemsDrawerOverlay(vm: GameViewModel) {
                 ) {
                     val tabDef = DRAWER_TABS.find { it.id == activeTab }
                     if (tabDef == null || !MetaSystem.isUnlocked(state, tabDef.unlockKey)) {
-                        MiniNote("LOCKED — toggle GODMODE or progress to unlock.")
+                        VoidPanelCard(modifier = Modifier.fillMaxWidth()) {
+                            MiniNote("LOCKED — toggle GODMODE or progress to unlock.")
+                        }
                     } else {
                         when (activeTab) {
                             "bridge" -> BridgeTabContent(vm, uiVer)
