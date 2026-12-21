@@ -309,8 +309,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun removeHeroWeaponMod(idx: Int, modId: String) {
+        if (BuildSystem.removeWeaponMod(state, idx, modId)) {
+            saveNow()
+            refreshUi()
+        }
+    }
+
     fun addHeroWeaponMod(idx: Int, modId: String) {
         if (BuildSystem.addWeaponMod(state, idx, modId)) {
+            saveNow()
+            refreshUi()
+        }
+    }
+
+    fun refundHeroTree() {
+        if (BuildSystem.refundPassiveTree(state)) {
             saveNow()
             refreshUi()
         }
@@ -330,6 +344,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun removeGem(gemUid: String) {
+        if (BuildSystem.removeGem(state, gemUid)) {
+            saveNow()
+            refreshUi()
+        }
+    }
+
     fun addGem(gemId: String) {
         if (BuildSystem.addGem(state, gemId) != null) saveNow()
         refreshUi()
@@ -338,6 +359,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun addSupport(gemUid: String, supId: String) {
         if (BuildSystem.addSupport(state, gemUid, supId)) saveNow()
         refreshUi()
+    }
+
+    fun removeSupport(gemUid: String, supportUid: String) {
+        if (BuildSystem.removeSupport(state, gemUid, supportUid)) {
+            saveNow()
+            refreshUi()
+        }
     }
 
     fun levelGem(gemUid: String) {
