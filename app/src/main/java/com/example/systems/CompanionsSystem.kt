@@ -12,6 +12,7 @@ import com.example.model.GameState
 import com.example.model.GhostEcho
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
@@ -72,6 +73,17 @@ object CompanionsSystem {
             c.hasPos = true
             idx++
 
+            if (c.ai == "Defensive") {
+                c.hp = min(c.maxHp, c.hp + dt * 3.0)
+            }
+            if (c.ai == "Support" && c.role != "Support") {
+                val supportHeal = (if (c.heal > 0.0) c.heal else 1.0) * dt * 0.15
+                run.hp = min(run.stats.maxHp, run.hp + supportHeal)
+                for (ally in comp.roster) {
+                    if (ally.uid != c.uid) ally.hp = min(ally.maxHp, ally.hp + dt * 0.5)
+                }
+            }
+
             when (c.role) {
                 "Tank" -> c.hp = min(c.maxHp, c.hp + dt * 2.0)
                 "Support" -> run.hp = min(run.stats.maxHp, run.hp + dt * (if (c.heal > 0) c.heal else 1.0) * 0.2)
@@ -80,17 +92,32 @@ object CompanionsSystem {
                     if (c.fireCd <= 0.0) {
                         var nearest: Enemy? = null
                         var nd = 1e9
+                        val anchorX = if (c.ai == "Defensive") run.heroX else c.x
+                        val anchorY = if (c.ai == "Defensive") 520.0 else c.y
                         for (e in pools.enemies.items) {
                             if (!e.active || e.dead) continue
-                            val d = hypot(e.x - c.x, e.y - c.y)
+                            val d = hypot(e.x - anchorX, e.y - anchorY)
                             if (d < nd) {
                                 nd = d
                                 nearest = e
                             }
                         }
                         if (nearest != null) {
-                            val dmg = (if (c.dmg > 0) c.dmg else 3.0) * (1.0 + c.level * 0.15) * (1.0 + comp.syncRate * 0.002)
-                            CombatSystem.damageEnemy(state, nearest, dmg, "physical", pools, bus)
+                            val aiDamageMult = when (c.ai) {
+                                "Aggressive" -> 1.25
+                                "Defensive" -> 0.8
+                                "Support" -> 0.75
+                                "Scavenge" -> 0.9
+                                else -> 1.0
+                            }
+                            val dmg = (if (c.dmg > 0) c.dmg else 3.0) *
+                                (1.0 + c.level * 0.15) *
+                                (1.0 + comp.syncRate * 0.002) *
+                                aiDamageMult
+                            val killed = CombatSystem.damageEnemy(state, nearest, dmg, "physical", pools, bus)
+                            if (killed && c.ai == "Scavenge") {
+                                state.idle.resources.raw += max(1.0, nearest.xp * 0.25)
+                            }
                             c.fireCd = (if (c.rate > 0) c.rate else 1.0) * (1.0 - comp.syncRate * 0.003)
                         } else {
                             c.fireCd = 0.5
