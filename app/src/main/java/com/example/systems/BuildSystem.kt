@@ -195,16 +195,41 @@ object BuildSystem {
         }
     }
 
-    fun allocatePassive(state: GameState, nodeId: String, bus: EventBus): Boolean {
-        if (state.hero.passivePoints <= 0) return false
-        if (state.hero.passives.contains(nodeId)) return false
-        PASSIVE_TREE.nodeById[nodeId] ?: return false
-        val adj = PASSIVE_TREE.adj[nodeId].orEmpty()
+    fun canAllocatePassive(state: GameState, nodeId: String): Boolean {
+        if (nodeId == "start" || state.hero.passivePoints <= 0) return false
+        if (nodeId in state.hero.passives) return false
+        if (nodeId !in PASSIVE_TREE.nodeById) return false
         val allocated = state.hero.passives.toHashSet().apply { add("start") }
-        if (adj.none { it in allocated }) return false
+        return PASSIVE_TREE.adj[nodeId].orEmpty().any { it in allocated }
+    }
+
+    fun allocatePassive(state: GameState, nodeId: String, bus: EventBus): Boolean {
+        if (!canAllocatePassive(state, nodeId)) return false
         state.hero.passives.add(nodeId)
         state.hero.passivePoints--
         bus.emit(GameEvent.PassiveAllocated(nodeId))
+        return true
+    }
+
+    fun allocateAttribute(state: GameState, stat: String): Boolean {
+        if (stat !in STAT_NAMES || state.hero.attributePoints <= 0) return false
+        val current = state.hero.stats[stat] ?: 5
+        if (current >= 100) return false
+        state.hero.stats[stat] = current + 1
+        state.hero.attributePoints--
+        val computed = computeStats(state)
+        state.hero.maxHp = computed.maxHp
+        state.hero.hp = state.hero.hp.coerceAtMost(computed.maxHp)
+        return true
+    }
+
+    fun upgradeWeapon(state: GameState, weaponIndex: Int): Boolean {
+        val weapon = state.hero.weapons.getOrNull(weaponIndex) ?: return false
+        if (!weapon.unlocked || weapon.level >= 30) return false
+        val cost = ((weapon.level + 2) / 3).coerceAtLeast(1)
+        if (state.hero.jobPoints < cost) return false
+        state.hero.jobPoints -= cost
+        weapon.level++
         return true
     }
 
@@ -235,11 +260,14 @@ object BuildSystem {
             }
         }
         s.maxHp = (100.0 + s.vit * 15.0) * s.hpMult
+        s.dmgMult += (s.str - 5) * 0.01
+        s.moveMult += (s.agi - 5) * 0.005
         s.armor += s.str * 1.5
         s.evasion += s.agi * 1.2
         s.ward += s.intStat * 1.0
         s.crit += s.dex * 0.008
         s.dodge += s.agi * 0.002
+        s.luckMult += s.luk * 0.01
         s.maxHp += (h.level - 1) * 20.0
 
         for (g in h.gems) {
@@ -288,7 +316,10 @@ object BuildSystem {
             h.level++
             h.xpNext = floor(100.0 * 1.22.pow(h.level - 1))
             h.passivePoints += 1
-            h.hp = computeStats(state).maxHp
+            h.attributePoints += 2
+            val updatedStats = computeStats(state)
+            h.maxHp = updatedStats.maxHp
+            h.hp = updatedStats.maxHp
             bus.emit(GameEvent.HeroLevelUp(h.level))
         }
     }
@@ -306,6 +337,11 @@ object BuildSystem {
 
     fun addGem(state: GameState, gemId: String): GemInstance? {
         val t = GEM_LIBRARY.find { it.id == gemId } ?: return null
+        if (state.hero.gems.size >= 6) return null
+        val resources = state.idle.resources
+        if (resources.raw < 25.0 || resources.refined < 5.0) return null
+        resources.raw -= 25.0
+        resources.refined -= 5.0
         val g = GemInstance(
             uid = uid(),
             id = t.id,
@@ -317,14 +353,17 @@ object BuildSystem {
             rateMult = t.rateMult
         )
         state.hero.gems.add(g)
-        if (state.hero.gems.size > 6) state.hero.gems.removeAt(0)
         return g
     }
 
     fun addSupport(state: GameState, gemUid: String, supId: String): Boolean {
         val g = state.hero.gems.find { it.uid == gemUid } ?: return false
         val t = SUPPORT_LIBRARY.find { it.id == supId } ?: return false
-        if (g.supports.size >= 3) return false
+        if (g.supports.size >= 3 || g.supports.any { it.id == supId }) return false
+        val resources = state.idle.resources
+        if (resources.raw < 10.0 || resources.refined < 2.0) return false
+        resources.raw -= 10.0
+        resources.refined -= 2.0
         g.supports.add(
             SupportGemInstance(
                 uid = uid(),
@@ -346,6 +385,7 @@ object BuildSystem {
         g.level++
         state.hero.jobPoints--
         g.dmgMult *= 1.08
+        g.rateMult += 0.005
         return true
     }
 
@@ -354,6 +394,7 @@ object BuildSystem {
         if (g.awakened || state.progression.prestige.essence < 1 || g.level < 10) return false
         g.awakened = true
         g.dmgMult *= 1.5
+        g.rateMult += 0.05
         state.progression.prestige.essence--
         return true
     }
