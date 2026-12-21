@@ -225,7 +225,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             refreshUi()
             return
         }
-        run.mouseAim = true
+        run.mouseAim = !state.meta.autoAim
+        run.mouseAim = !state.meta.autoAim
         run.mouseX = lx
         run.mouseY = ly
         run.heroTargetX = lx.coerceIn(40.0, 920.0)
