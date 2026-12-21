@@ -67,10 +67,13 @@ fun MetaProgressionScreen(vm: GameViewModel) {
     val v = uiVer
     val state = vm.state
 
-    BackHandler { vm.returnToMainMenu() }
-
     val metaTabs = DRAWER_TABS.filter { it.id != "bridge" }
-    val currentTab = if (metaTabs.any { it.id == activeTab }) activeTab else "prestige"
+    val isHub = activeTab == "meta_home"
+    val currentTab = activeTab
+
+    BackHandler {
+        if (isHub) vm.returnToMainMenu() else vm.selectTab("meta_home")
+    }
 
     Column(
         modifier = Modifier
@@ -90,9 +93,11 @@ fun MetaProgressionScreen(vm: GameViewModel) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             CyberButton(
-                text = "◂ MENU",
+                text = if (isHub) "◂ MENU" else "◂ HUB",
                 modifier = Modifier.testTag("meta_back_button")
-            ) { vm.returnToMainMenu() }
+            ) {
+                if (isHub) vm.returnToMainMenu() else vm.selectTab("meta_home")
+            }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
@@ -116,59 +121,88 @@ fun MetaProgressionScreen(vm: GameViewModel) {
             ) { vm.menuStartGame() }
         }
 
-        // Scrollable Meta Category Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(VoidBlack)
-                .border(1.dp, BorderBlue)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            for (tab in metaTabs) {
-                if (!MetaSystem.isUnlocked(state, tab.unlockKey)) continue
-                val selected = currentTab == tab.id
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .background(if (selected) TabActiveBg else TabBg, RoundedCornerShape(4.dp))
-                        .border(
-                            1.dp,
-                            if (selected) ElectricCyan else BorderBlue,
-                            RoundedCornerShape(4.dp)
-                        )
-                        .clickable { vm.selectTab(tab.id) }
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .testTag("meta_tab_${tab.id}")
-                ) {
-                    Text(
-                        text = tab.label,
-                        color = if (selected) Color(0xFFBBDDFF) else SoftCyan,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                    )
-                }
-            }
-        }
-
-        // Full-screen Meta Content Body
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.TopCenter
-        ) {
+        if (isHub) {
             Column(
                 modifier = Modifier
-                    .widthIn(max = 720.dp)
+                    .weight(1f)
                     .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "META SYSTEMS",
+                    color = NeonCyan,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp
+                )
+                Text(
+                    text = "Choose a system to inspect and upgrade.",
+                    color = SoftCyan,
+                    fontSize = 11.sp
+                )
+                for (tab in metaTabs) {
+                    val unlocked = MetaSystem.isUnlocked(state, tab.unlockKey)
+                    val description = when (tab.id) {
+                        "hero" -> "Hero attributes, passive tree, weapons and build upgrades."
+                        "neural" -> "Neural sockets, implants, mutations and relics."
+                        "squad" -> "Recruit companions, configure formations and AI."
+                        "world" -> "Sectors, Nemeses, factions and world progression."
+                        "habitat" -> "Idle economy, buildings, workers and ghost patrols."
+                        "prestige" -> "Prestige layers, simulation variants and save management."
+                        "codex" -> "Research, discoveries and the chronicle."
+                        else -> tab.label
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(PanelBg, RoundedCornerShape(6.dp))
+                            .border(1.dp, if (unlocked) BorderBright else BorderBlue, RoundedCornerShape(6.dp))
+                            .then(
+                                if (unlocked) Modifier.clickable { vm.selectTab(tab.id) }
+                                else Modifier
+                            )
+                            .padding(horizontal = 14.dp, vertical = 14.dp)
+                            .testTag("meta_menu_${tab.id}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = tab.label,
+                                color = if (unlocked) NeonCyan else SoftCyan,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = description,
+                                color = SoftCyan,
+                                fontSize = 10.sp
+                            )
+                        }
+                        Text(
+                            text = if (unlocked) "OPEN  ›" else "LOCKED",
+                            color = if (unlocked) NeonGreen else Color(0xFF7790A5),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        } else {
+            val tabDef = metaTabs.find { it.id == currentTab }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                val tabDef = metaTabs.find { it.id == currentTab }
                 if (tabDef == null || !MetaSystem.isUnlocked(state, tabDef.unlockKey)) {
                     Box(
                         modifier = Modifier
