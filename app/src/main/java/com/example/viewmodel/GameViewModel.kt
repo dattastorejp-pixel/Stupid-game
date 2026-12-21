@@ -485,6 +485,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun importJson(raw: String) {
+        if (state.meta.variant == "ironman") {
+            _importError.value = "JSON import is disabled in Ironman mode."
+            return
+        }
         val imported = StatePersistence.importState(raw)
         if (imported != null) {
             state = imported
