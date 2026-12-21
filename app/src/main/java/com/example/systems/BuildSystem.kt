@@ -339,9 +339,8 @@ object BuildSystem {
         val t = GEM_LIBRARY.find { it.id == gemId } ?: return null
         if (state.hero.gems.size >= 6) return null
         val resources = state.idle.resources
-        if (resources.raw < 25.0 || resources.refined < 5.0) return null
-        resources.raw -= 25.0
-        resources.refined -= 5.0
+        if (resources.raw < 30.0) return null
+        resources.raw -= 30.0
         val g = GemInstance(
             uid = uid(),
             id = t.id,
@@ -361,9 +360,8 @@ object BuildSystem {
         val t = SUPPORT_LIBRARY.find { it.id == supId } ?: return false
         if (g.supports.size >= 3 || g.supports.any { it.id == supId }) return false
         val resources = state.idle.resources
-        if (resources.raw < 10.0 || resources.refined < 2.0) return false
-        resources.raw -= 10.0
-        resources.refined -= 2.0
+        if (resources.raw < 15.0) return false
+        resources.raw -= 15.0
         g.supports.add(
             SupportGemInstance(
                 uid = uid(),
