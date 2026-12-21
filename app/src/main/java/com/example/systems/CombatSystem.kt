@@ -120,7 +120,8 @@ object CombatSystem {
     fun damagePlayer(state: GameState, amount: Double, pools: FxPools, bus: EventBus) {
         val run = state.run ?: return
         val s = run.stats
-        if (Random.nextDouble() < s.dodge) {
+        val evasionChance = (s.dodge + s.evasion / 100.0).coerceIn(0.0, 0.75)
+        if (Random.nextDouble() < evasionChance) {
             pools.spawnDamageNumber(run.heroX, 500.0, "DODGE", 0xFF88CCFFL)
             return
         }
