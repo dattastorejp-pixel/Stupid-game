@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SquadTabContent(vm: GameViewModel) {
+fun SquadTabContent(vm: GameViewModel, refreshVersion: Long) {
     val s = vm.state
 
     SectionHeader("Companion Roster")
