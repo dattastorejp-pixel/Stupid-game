@@ -295,35 +295,51 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectWeapon(idx: Int) {
-        if (idx in state.hero.weapons.indices) {
-            state.hero.activeWeapon = idx
+        val weapon = state.hero.weapons.getOrNull(idx) ?: return
+        if (!weapon.unlocked) return
+        state.hero.activeWeapon = idx
+        saveNow()
+        refreshUi()
+    }
+
+    fun upgradeHeroWeapon(idx: Int) {
+        if (BuildSystem.upgradeWeapon(state, idx)) {
+            saveNow()
+            refreshUi()
+        }
+    }
+
+    fun allocateHeroStat(stat: String) {
+        if (BuildSystem.allocateAttribute(state, stat)) {
+            saveNow()
             refreshUi()
         }
     }
 
     fun allocatePassive(nodeId: String) {
         if (BuildSystem.allocatePassive(state, nodeId, bus)) {
+            saveNow()
             refreshUi()
         }
     }
 
     fun addGem(gemId: String) {
-        BuildSystem.addGem(state, gemId)
+        if (BuildSystem.addGem(state, gemId) != null) saveNow()
         refreshUi()
     }
 
     fun addSupport(gemUid: String, supId: String) {
-        BuildSystem.addSupport(state, gemUid, supId)
+        if (BuildSystem.addSupport(state, gemUid, supId)) saveNow()
         refreshUi()
     }
 
     fun levelGem(gemUid: String) {
-        BuildSystem.levelGem(state, gemUid)
+        if (BuildSystem.levelGem(state, gemUid)) saveNow()
         refreshUi()
     }
 
     fun awakenGem(gemUid: String) {
-        BuildSystem.awakenGem(state, gemUid)
+        if (BuildSystem.awakenGem(state, gemUid)) saveNow()
         refreshUi()
     }
 
