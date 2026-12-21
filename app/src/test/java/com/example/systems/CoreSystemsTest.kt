@@ -6,6 +6,7 @@ import com.example.engine.FxPools
 import com.example.engine.GameEvent
 import com.example.model.GameState
 import com.example.model.GemInstance
+import com.example.model.HeroState
 import com.example.model.SocketCell
 import com.example.model.StatDelta
 import com.example.model.StatEffectItem
@@ -59,6 +60,12 @@ class CoreSystemsTest {
         assertEquals(0, state.hero.attributePoints)
         assertEquals(1.01, BuildSystem.computeStats(state).dmgMult, 0.000000001)
         assertFalse(BuildSystem.allocateAttribute(state, "STR"))
+    }
+
+    @Test
+    fun legacyHeroLevelsReceiveRetroactiveAttributePoints() {
+        val legacyHero = HeroState(level = 10)
+        assertEquals(18, legacyHero.attributePoints)
     }
 
     @Test
