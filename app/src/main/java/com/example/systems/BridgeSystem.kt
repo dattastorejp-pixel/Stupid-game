@@ -388,7 +388,7 @@ object BridgeSystem {
         run.t += dt
         run.speed = 200.0 + min(420.0, run.t * 4.0) + (state.world.tier - 1) * 40.0
         run.distance += run.speed * dt
-        run.heroX = lerp(run.heroX, run.heroTargetX, min(1.0, dt * 12.0))
+        run.heroX = lerp(run.heroX, run.heroTargetX, min(1.0, dt * 12.0 * run.stats.moveMult))
         run.heroX = clamp(run.heroX, 40.0, LOGICAL_W - 40.0)
 
         run.gateCd -= dt
