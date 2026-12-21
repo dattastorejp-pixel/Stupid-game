@@ -45,7 +45,9 @@ object MetaSystem {
         val run = state.run ?: return null
         val m = MODIFIER_ENGINE.random()
         run.modifiers.add(m)
-        m.apply(run)
+        m.apply(run.stats, run)
+        run.maxHp = run.stats.maxHp
+        run.hp = run.maxHp
         pools.spawnCallout(run.heroX, 240.0, "MODIFIER: ${m.name}", 0xFF88CCFFL, 1.2)
         return m
     }
