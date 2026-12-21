@@ -63,6 +63,7 @@ class Projectile : Poolable {
     var aoe: Double = 0.0
     val hitSet: MutableSet<Enemy> = HashSet()
     var sourceWeapon: String? = null
+    var sourceEnemy: Enemy? = null
 }
 
 class Enemy : Poolable {
