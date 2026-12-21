@@ -143,51 +143,71 @@ fun MetaProgressionScreen(vm: GameViewModel) {
                     color = SoftCyan,
                     fontSize = 11.sp
                 )
-                for (tab in metaTabs) {
-                    val unlocked = MetaSystem.isUnlocked(state, tab.unlockKey)
-                    val description = when (tab.id) {
-                        "hero" -> "Hero attributes, passive tree, weapons and build upgrades."
-                        "neural" -> "Neural sockets, implants, mutations and relics."
-                        "squad" -> "Recruit companions, configure formations and AI."
-                        "world" -> "Sectors, Nemeses, factions and world progression."
-                        "habitat" -> "Idle economy, buildings, workers and ghost patrols."
-                        "prestige" -> "Prestige layers, simulation variants and save management."
-                        "codex" -> "Research, discoveries and the chronicle."
-                        else -> tab.label
-                    }
+                for (menuRow in metaTabs.chunked(2)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(PanelBg, RoundedCornerShape(6.dp))
-                            .border(1.dp, if (unlocked) BorderBright else BorderBlue, RoundedCornerShape(6.dp))
-                            .then(
-                                if (unlocked) Modifier.clickable { vm.selectTab(tab.id) }
-                                else Modifier
-                            )
-                            .padding(horizontal = 14.dp, vertical = 14.dp)
-                            .testTag("meta_menu_${tab.id}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = tab.label,
-                                color = if (unlocked) NeonCyan else SoftCyan,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = description,
-                                color = SoftCyan,
-                                fontSize = 10.sp
-                            )
+                        for (tab in menuRow) {
+                            val unlocked = MetaSystem.isUnlocked(state, tab.unlockKey)
+                            val title = when (tab.id) {
+                                "hero" -> "HERO / TREE"
+                                "neural" -> "NEURAL / 5×5"
+                                "squad" -> "SQUAD / DRONE"
+                                "world" -> "WORLD / NEMESIS"
+                                "habitat" -> "HABITAT"
+                                "codex" -> "CODEX / CHRONICLE"
+                                "prestige" -> "PRESTIGE"
+                                else -> tab.label.uppercase()
+                            }
+                            val description = when (tab.id) {
+                                "hero" -> "Attributes, passive tree and hero builds"
+                                "neural" -> "Neural grid, sockets and implants"
+                                "squad" -> "Companions, drones and formations"
+                                "world" -> "Sectors, Nemeses and factions"
+                                "habitat" -> "Buildings, workers and idle economy"
+                                "codex" -> "Research, discoveries and chronicle"
+                                "prestige" -> "Prestige layers and simulation variants"
+                                else -> tab.label
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(124.dp)
+                                    .background(PanelBg, RoundedCornerShape(6.dp))
+                                    .border(1.dp, if (unlocked) BorderBright else BorderBlue, RoundedCornerShape(6.dp))
+                                    .then(
+                                        if (unlocked) Modifier.clickable { vm.selectTab(tab.id) }
+                                        else Modifier
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 12.dp)
+                                    .testTag("meta_menu_${tab.id}"),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text(
+                                        text = title,
+                                        color = if (unlocked) NeonCyan else SoftCyan,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = description,
+                                        color = SoftCyan,
+                                        fontSize = 10.sp
+                                    )
+                                }
+                                Text(
+                                    text = if (unlocked) "OPEN  ›" else "LOCKED",
+                                    color = if (unlocked) NeonGreen else Color(0xFF7790A5),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
-                        Text(
-                            text = if (unlocked) "OPEN  ›" else "LOCKED",
-                            color = if (unlocked) NeonGreen else Color(0xFF7790A5),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        if (menuRow.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
                 Spacer(Modifier.height(20.dp))
