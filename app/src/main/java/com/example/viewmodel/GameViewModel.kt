@@ -18,6 +18,8 @@ import com.example.systems.BuildSystem
 import com.example.systems.CompanionsSystem
 import com.example.systems.IdleSystem
 import com.example.systems.MetaSystem
+import com.example.systems.NeuralSystem
+import com.example.systems.PrestigeSystem
 import com.example.systems.ProgressionSystem
 import com.example.systems.WorldSystem
 import kotlinx.coroutines.delay
@@ -26,11 +28,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+enum class AppScreen { MAIN_MENU, META_PROGRESSION, GAME_PLAY }
+
 sealed interface ActiveModal {
     data class Diff(val diff: PrestigeDiff) : ActiveModal
     data class ExportJson(val json: String) : ActiveModal
     data object ImportJson : ActiveModal
     data object ResetConfirm : ActiveModal
+    data object Settings : ActiveModal
 }
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -41,6 +46,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     var state: GameState = loadOrInit()
         private set
+
+    private val _currentScreen = MutableStateFlow(AppScreen.MAIN_MENU)
+    val currentScreen: StateFlow<AppScreen> = _currentScreen.asStateFlow()
 
     private val _renderTick = MutableStateFlow(0L)
     val renderTick: StateFlow<Long> = _renderTick.asStateFlow()
@@ -62,6 +70,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _importError = MutableStateFlow<String?>(null)
     val importError: StateFlow<String?> = _importError.asStateFlow()
+
+    private val _audioEnabled = MutableStateFlow(AudioEngine.enabled)
+    val audioEnabled: StateFlow<Boolean> = _audioEnabled.asStateFlow()
 
     var realFps: Int = 60
         private set
@@ -162,6 +173,47 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun dismissModal() {
         _modal.value = null
         _importError.value = null
+        refreshUi()
+    }
+
+    fun menuStartGame() {
+        _drawerOpen.value = false
+        _modal.value = null
+        _currentScreen.value = AppScreen.GAME_PLAY
+        if (state.run?.active != true) {
+            BridgeSystem.startRun(state, pools)
+        }
+        refreshUi()
+    }
+
+    fun menuOpenMetaProgression() {
+        _drawerOpen.value = false
+        _modal.value = null
+        _activeTab.value = if (MetaSystem.isUnlocked(state, "prestige")) "prestige" else "codex"
+        _currentScreen.value = AppScreen.META_PROGRESSION
+        refreshUi()
+    }
+
+    fun menuOpenSettings() {
+        _modal.value = ActiveModal.Settings
+    }
+
+    fun returnToMainMenu() {
+        if (state.run?.active == true) {
+            BridgeSystem.endRun(state, true, pools)
+        }
+        saveNow()
+        _drawerOpen.value = false
+        _modal.value = null
+        _currentScreen.value = AppScreen.MAIN_MENU
+        refreshUi()
+    }
+
+    fun toggleAudio() {
+        val next = !AudioEngine.enabled
+        AudioEngine.enabled = next
+        _audioEnabled.value = next
+        if (next) AudioEngine.gateGood()
         refreshUi()
     }
 
@@ -288,14 +340,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun tapSocketCell(idx: Int) {
         if (_clearSocketMode.value) {
-            BuildSystem.clearSocket(state, idx)
+            NeuralSystem.clearSocket(state, idx)
         } else {
             val sel = state.selectedSocketItem
             if (sel != null) {
-                BuildSystem.socketItem(state, idx, sel)
+                NeuralSystem.socketItem(state, idx, sel)
             } else {
                 state.socketCycle = (state.socketCycle + 1) % SOCKET_ITEMS.size
-                BuildSystem.socketItem(state, idx, SOCKET_ITEMS[state.socketCycle].id)
+                NeuralSystem.socketItem(state, idx, SOCKET_ITEMS[state.socketCycle].id)
             }
         }
         refreshUi()
@@ -312,23 +364,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun recalibrateImplant(uidStr: String) {
-        BuildSystem.recalibrateImplant(state, uidStr)
+        NeuralSystem.recalibrateImplant(state, uidStr)
         refreshUi()
     }
 
     fun addImplant() {
-        BuildSystem.addImplant(state)
+        NeuralSystem.addImplant(state)
         refreshUi()
     }
 
     fun addMutation() {
         state.hero.corruption += 5
-        BuildSystem.addMutation(state)
+        NeuralSystem.addMutation(state)
         refreshUi()
     }
 
     fun addRelic() {
-        BuildSystem.addRelic(state)
+        NeuralSystem.addRelic(state)
         refreshUi()
     }
 
@@ -406,7 +458,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun executePrestige(layer: String) {
-        val diff = ProgressionSystem.prestige(state, layer, bus)
+        val diff = PrestigeSystem.prestige(state, layer, bus)
         if (diff != null) {
             _modal.value = ActiveModal.Diff(diff)
             saveNow()

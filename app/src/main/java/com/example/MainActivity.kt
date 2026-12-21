@@ -8,13 +8,18 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.ArcadeArenaScreen
 import com.example.ui.GameModals
+import com.example.ui.MainMenuScreen
+import com.example.ui.MetaProgressionScreen
 import com.example.ui.SystemsDrawerOverlay
 import com.example.ui.theme.AdsGameTheme
+import com.example.viewmodel.AppScreen
 import com.example.viewmodel.GameViewModel
 
 class MainActivity : ComponentActivity() {
@@ -27,6 +32,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             AdsGameTheme {
                 val vm: GameViewModel = viewModel()
+                val screen by vm.currentScreen.collectAsStateWithLifecycle()
 
                 LaunchedEffect(Unit) {
                     var lastNanos = 0L
@@ -42,8 +48,17 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    ArcadeArenaScreen(vm = vm)
-                    SystemsDrawerOverlay(vm = vm)
+                    when (screen) {
+                        AppScreen.MAIN_MENU -> MainMenuScreen(
+                            vm = vm,
+                            onExit = { finish() }
+                        )
+                        AppScreen.META_PROGRESSION -> MetaProgressionScreen(vm = vm)
+                        AppScreen.GAME_PLAY -> {
+                            ArcadeArenaScreen(vm = vm)
+                            SystemsDrawerOverlay(vm = vm)
+                        }
+                    }
                     GameModals(vm = vm)
                 }
             }

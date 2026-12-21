@@ -73,7 +73,7 @@ object BridgeSystem {
         if (!victory) {
             WorldSystem.onPlayerDeath(state, "run_ended")
             if (state.meta.variant == "hardcore") {
-                ProgressionSystem.resetHeroProgress(state)
+                PrestigeSystem.resetHeroProgress(state)
             }
         }
         MetaSystem.unlockSystem(state, "hero")

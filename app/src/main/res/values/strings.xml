@@ -12,4 +12,11 @@
     <string name="weaponize_entropy">WEAPONIZE ENTROPY</string>
     <string name="rewarded_ad_btn">OPTIONAL REWARDED AD (0s, NO TRACKING, JUST DOPAMINE)</string>
     <string name="rewarded_ad_desc">Grants a 30s 3x damage + full heal + 2x fire rate buff.</string>
+    <string name="menu_title_placeholder">ADS GAME</string>
+    <string name="menu_subtitle">OVERWORLDLY COMPLICATED</string>
+    <string name="menu_start">START</string>
+    <string name="menu_meta_progression">META PROGRESSION</string>
+    <string name="menu_settings">SETTING</string>
+    <string name="menu_exit">EXIT</string>
+    <string name="menu_back_btn">MENU</string>
 </resources>

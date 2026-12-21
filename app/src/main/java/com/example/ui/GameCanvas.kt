@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -67,6 +68,10 @@ fun ArcadeArenaScreen(vm: GameViewModel) {
     val uiVer by vm.uiVersion.collectAsStateWithLifecycle()
     val drawerOpen by vm.drawerOpen.collectAsStateWithLifecycle()
 
+    BackHandler(enabled = !drawerOpen) {
+        vm.returnToMainMenu()
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -91,8 +96,28 @@ fun ArcadeArenaScreen(vm: GameViewModel) {
             TelemetryPanel(vm = vm, uiVersion = uiVer)
         }
 
-        // Bottom-right ALL SYSTEMS DRAWER toggle
+        // Bottom-left MENU button & Bottom-right ALL SYSTEMS DRAWER toggle
         if (!drawerOpen) {
+            Button(
+                onClick = { vm.returnToMainMenu() },
+                shape = RoundedCornerShape(4.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = TabBg,
+                    contentColor = NeonCyan
+                ),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .padding(10.dp)
+                    .border(1.dp, BorderBright, RoundedCornerShape(4.dp))
+                    .testTag("game_menu_button")
+            ) {
+                Text(
+                    text = "◂ ${stringResource(R.string.menu_back_btn)}",
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+
             Button(
                 onClick = { vm.toggleDrawer() },
                 shape = RoundedCornerShape(4.dp),

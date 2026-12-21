@@ -6,6 +6,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.components.ButtonTone
+import com.example.ui.components.CyberButton
+import com.example.ui.components.KeyValRow
 import com.example.ui.theme.BorderBlue
 import com.example.ui.theme.BorderBright
 import com.example.ui.theme.NeonCyan
@@ -168,6 +173,44 @@ fun GameModals(vm: GameViewModel) {
                             vm.confirmReset()
                         }
                         CyberButton("CANCEL") { vm.dismissModal() }
+                    }
+                }
+
+                ActiveModal.Settings -> {
+                    val audioOn by vm.audioEnabled.collectAsStateWithLifecycle()
+                    val uiVer by vm.uiVersion.collectAsStateWithLifecycle()
+                    @Suppress("UNUSED_VARIABLE")
+                    val v = uiVer
+                    val s = vm.state
+
+                    Text("SETTINGS", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    KeyValRow("Synth Audio", if (audioOn) "ON" else "OFF")
+                    CyberButton(
+                        text = if (audioOn) "AUDIO: ON (TAP TO MUTE)" else "AUDIO: OFF (TAP TO ENABLE)",
+                        tone = if (audioOn) ButtonTone.GREEN else ButtonTone.RED,
+                        modifier = Modifier.testTag("settings_audio_button")
+                    ) { vm.toggleAudio() }
+
+                    KeyValRow("Godmode (400 Systems)", if (s.meta.godmode) "ON" else "OFF")
+                    CyberButton(
+                        text = "GODMODE: ${if (s.meta.godmode) "ON" else "OFF"}",
+                        tone = if (s.meta.godmode) ButtonTone.GREEN else ButtonTone.DEFAULT,
+                        modifier = Modifier.testTag("settings_godmode_button")
+                    ) { vm.toggleGodmode() }
+
+                    KeyValRow("Variant", s.meta.variant.uppercase())
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CyberButton("SAVE NOW") { vm.saveNow() }
+                        CyberButton("EXPORT") { vm.openExportModal() }
+                        CyberButton("IMPORT") { vm.openImportModal() }
+                        CyberButton("RESET", tone = ButtonTone.RED) { vm.openResetModal() }
+                    }
+                    CyberButton("CLOSE", modifier = Modifier.testTag("settings_close_button")) {
+                        vm.dismissModal()
                     }
                 }
             }
