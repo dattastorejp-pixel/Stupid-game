@@ -32,7 +32,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CodexTabContent(vm: GameViewModel) {
+fun CodexTabContent(vm: GameViewModel, refreshVersion: Long) {
     val s = vm.state
     val timeFmt = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
 
