@@ -155,6 +155,8 @@ private fun buildPassiveTree(): PassiveTreeData {
             }
             clusterIdx++
         }
+        // Close each orbital ring so every branch offers more than a single linear path.
+        edges.add("c${clusterIdx - 1}" to "c${clusterIdx - count}")
     }
     edges.add("start" to "c0")
     edges.add("start" to "c8")
