@@ -48,16 +48,10 @@ object NeuralSystem {
         val s = state.hero.sockets
         if (s.size < 25) return 0.0
         for (i in 0 until 25) {
-            val c = s[i]
-            val pol = c.polarity ?: continue
-            val neigh = mutableListOf<Int>()
-            if (i % 5 > 0) neigh.add(i - 1)
-            if (i % 5 < 4) neigh.add(i + 1)
-            if (i >= 5) neigh.add(i - 5)
-            if (i < 20) neigh.add(i + 5)
-            for (n in neigh) {
-                if (s[n].polarity == pol) bonus += 0.01
-            }
+            val pol = s[i].polarity ?: continue
+            // Count each undirected adjacency once (right and down only).
+            if (i % 5 < 4 && s[i + 1].polarity == pol) bonus += 0.01
+            if (i < 20 && s[i + 5].polarity == pol) bonus += 0.01
         }
         return bonus
     }
