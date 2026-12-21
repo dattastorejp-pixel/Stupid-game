@@ -251,15 +251,20 @@ val CHAOS_PATRONS = listOf(
     PatronDef("patron_void", "Void Patron", "+30% corruption damage.", "corruption")
 )
 
-data class ModifierDef(val id: String, val name: String, val desc: String, val apply: (RunState) -> Unit)
+data class ModifierDef(
+    val id: String,
+    val name: String,
+    val desc: String,
+    val apply: (ComputedStats, RunState) -> Unit
+)
 
 val MODIFIER_ENGINE = listOf(
-    ModifierDef("mod_dmg", "Damage Amp", "+20% damage") { r -> r.stats.dmgMult += 0.2 },
-    ModifierDef("mod_rate", "Rate Amp", "+20% fire rate") { r -> r.stats.rateMult += 0.2 },
-    ModifierDef("mod_hp", "Vital Amp", "+20% max HP") { r -> r.stats.hpMult += 0.2; r.hp = r.stats.maxHp * 1.2 },
-    ModifierDef("mod_slow", "Slow Field", "-20% enemy speed") { r -> r.enemySlow = 0.2 },
-    ModifierDef("mod_heat", "Heat Sink", "-30% heat generation") { r -> r.stats.heatMult -= 0.3 },
-    ModifierDef("mod_luck", "Luck Surge", "+50% luck") { r -> r.stats.luckMult += 0.5 }
+    ModifierDef("mod_dmg", "Damage Amp", "+20% damage") { stats, _ -> stats.dmgMult += 0.2 },
+    ModifierDef("mod_rate", "Rate Amp", "+20% fire rate") { stats, _ -> stats.rateMult += 0.2 },
+    ModifierDef("mod_hp", "Vital Amp", "+20% max HP") { stats, _ -> stats.maxHp *= 1.2 },
+    ModifierDef("mod_slow", "Slow Field", "-20% enemy speed") { _, run -> run.enemySlow = 0.2 },
+    ModifierDef("mod_heat", "Heat Sink", "-30% heat generation") { stats, _ -> stats.heatMult -= 0.3 },
+    ModifierDef("mod_luck", "Luck Surge", "+50% luck") { stats, _ -> stats.luckMult += 0.5 }
 )
 
 data class DrawerTabDef(val id: String, val label: String, val unlockKey: String)
