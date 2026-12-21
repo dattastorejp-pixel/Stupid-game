@@ -63,6 +63,48 @@ class CoreSystemsTest {
     }
 
     @Test
+    fun passiveTreeRefundReturnsPointsAndCostsOneEssence() {
+        val state = GameState()
+        state.hero.passives.addAll(listOf("c0", "c1"))
+        state.progression.prestige.essence = 1
+
+        assertTrue(BuildSystem.refundPassiveTree(state))
+        assertTrue(state.hero.passives.isEmpty())
+        assertEquals(2, state.hero.passivePoints)
+        assertEquals(0, state.progression.prestige.essence)
+        assertFalse(BuildSystem.refundPassiveTree(state))
+    }
+
+    @Test
+    fun salvageActionsReturnTheirDocumentedRawCosts() {
+        val state = GameState()
+        state.hero.weapons.add(WeaponInstance("test-rifle", "rifle", "Pulse Rifle"))
+        state.hero.weapons[0].mods.add("multishot")
+        state.hero.gems.add(
+            GemInstance(
+                uid = "test-gem",
+                id = "fireball",
+                name = "Fireball",
+                elem = "fire",
+                dmgMult = 0.08,
+                rateMult = 0.0
+            )
+        )
+        state.hero.gems[0].supports.add(
+            com.example.model.SupportGemInstance(
+                uid = "test-support",
+                id = "pierce",
+                name = "Pierce"
+            )
+        )
+
+        assertTrue(BuildSystem.removeWeaponMod(state, 0, "multishot"))
+        assertTrue(BuildSystem.removeSupport(state, "test-gem", "test-support"))
+        assertTrue(BuildSystem.removeGem(state, "test-gem"))
+        assertEquals(32.0, state.idle.resources.raw, 0.000000001)
+    }
+
+    @Test
     fun legacyHeroLevelsReceiveRetroactiveAttributePoints() {
         val legacyHero = HeroState(level = 10)
         assertEquals(18, legacyHero.attributePoints)
