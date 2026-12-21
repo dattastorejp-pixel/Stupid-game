@@ -260,7 +260,7 @@ private fun PassiveTreeCanvas(vm: GameViewModel) {
                         zoom = nextZoom
                     }
                 }
-                .pointerInput(zoom, pan) {
+                .pointerInput(Unit) {
                     detectTapGestures { offset ->
                         val sx = size.width / 960f
                         val sy = size.height / 640f
