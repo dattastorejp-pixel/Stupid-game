@@ -5,6 +5,9 @@ import com.example.engine.EventBus
 import com.example.engine.FxPools
 import com.example.engine.GameEvent
 import com.example.model.GameState
+import com.example.model.SocketCell
+import com.example.model.StatDelta
+import com.example.model.StatEffectItem
 import com.example.model.WeaponInstance
 import com.example.model.RunState
 import org.junit.Assert.assertEquals
@@ -58,6 +61,31 @@ class CoreSystemsTest {
     }
 
     @Test
+    fun eachHeroLevelGrantsOnePassiveAndTwoAttributePoints() {
+        val state = GameState()
+        BuildSystem.gainXP(state, 100.0, EventBus())
+
+        assertEquals(2, state.hero.level)
+        assertEquals(1, state.hero.passivePoints)
+        assertEquals(2, state.hero.attributePoints)
+    }
+
+    @Test
+    fun hpBonusesAreAppliedAfterAllHeroModifiers() {
+        val state = GameState()
+        state.hero.relics.add(
+            StatEffectItem(
+                uid = "test-vitality",
+                id = "test-vitality",
+                name = "Vitality Test",
+                effect = StatDelta(hpMult = 0.5)
+            )
+        )
+
+        assertEquals(262.5, BuildSystem.computeStats(state).maxHp, 0.000000001)
+    }
+
+    @Test
     fun jobPointsUpgradeWeaponsWithIncreasingCosts() {
         val state = GameState()
         state.hero.weapons.add(WeaponInstance("test-rifle", "rifle", "Pulse Rifle"))
@@ -85,6 +113,7 @@ class CoreSystemsTest {
     @Test
     fun socketAdjacencyBonusCountsEachPairOnce() {
         val state = GameState()
+        state.hero.sockets.addAll(List(25) { SocketCell(i = it) })
         state.hero.sockets[0].polarity = "cyan"
         state.hero.sockets[1].polarity = "cyan"
 
