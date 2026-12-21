@@ -1,0 +1,155 @@
+package com.example.systems
+
+import com.example.engine.AudioEngine
+import com.example.engine.Enemy
+import com.example.engine.EventBus
+import com.example.engine.FxPools
+import com.example.engine.clamp
+import com.example.engine.uid
+import com.example.model.COMPANION_TEMPLATES
+import com.example.model.CompanionInstance
+import com.example.model.GameState
+import com.example.model.GhostEcho
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.random.Random
+
+object CompanionsSystem {
+    fun recruitCompanion(state: GameState, templateId: String): CompanionInstance? {
+        val t = COMPANION_TEMPLATES.find { it.id == templateId } ?: return null
+        val c = CompanionInstance(
+            uid = uid(),
+            id = t.id,
+            name = t.name,
+            role = t.role,
+            dmg = t.dmg,
+            rate = t.rate,
+            heal = t.heal,
+            speed = t.speed,
+            colorHex = t.colorHex
+        )
+        state.companions.roster.add(c)
+        return c
+    }
+
+    fun setFormation(state: GameState, form: String) {
+        if (form in listOf("vwedge", "broadside", "orbit")) {
+            state.companions.formation = form
+        }
+    }
+
+    fun tickCompanions(state: GameState, dt: Double, pools: FxPools, bus: EventBus) {
+        val run = state.run
+        val comp = state.companions
+        if (run != null && run.active) {
+            comp.syncRate = clamp(comp.syncRate + dt * 4.0, 0.0, 100.0)
+            comp.rebootCd = (comp.rebootCd - dt).coerceAtLeast(0.0)
+        } else {
+            comp.syncRate = clamp(comp.syncRate - dt * 2.0, 0.0, 100.0)
+        }
+        if (run == null || !run.active) return
+
+        var idx = 0
+        for (uidStr in comp.active) {
+            val c = comp.roster.find { it.uid == uidStr } ?: continue
+            var ox = 0.0
+            var oy = 0.0
+            when (comp.formation) {
+                "vwedge" -> { ox = (idx - 1) * 55.0; oy = -60.0 }
+                "broadside" -> { ox = (idx - 1) * 90.0; oy = -30.0 }
+                "orbit" -> {
+                    val a = run.t * 1.5 + idx * 2.1
+                    ox = cos(a) * 80.0
+                    oy = sin(a) * 40.0 - 40.0
+                }
+            }
+            c.x = run.heroX + ox
+            c.y = 500.0 + oy
+            c.hasPos = true
+            idx++
+
+            when (c.role) {
+                "Tank" -> c.hp = min(c.maxHp, c.hp + dt * 2.0)
+                "Support" -> run.hp = min(run.stats.maxHp, run.hp + dt * (if (c.heal > 0) c.heal else 1.0) * 0.2)
+                "DPS", "Hybrid", "Utility" -> {
+                    c.fireCd -= dt
+                    if (c.fireCd <= 0.0) {
+                        var nearest: Enemy? = null
+                        var nd = 1e9
+                        for (e in pools.enemies.items) {
+                            if (!e.active || e.dead) continue
+                            val d = hypot(e.x - c.x, e.y - c.y)
+                            if (d < nd) {
+                                nd = d
+                                nearest = e
+                            }
+                        }
+                        if (nearest != null) {
+                            val dmg = (if (c.dmg > 0) c.dmg else 3.0) * (1.0 + c.level * 0.15) * (1.0 + comp.syncRate * 0.002)
+                            CombatSystem.damageEnemy(state, nearest, dmg, "physical", pools, bus)
+                            c.fireCd = (if (c.rate > 0) c.rate else 1.0) * (1.0 - comp.syncRate * 0.003)
+                        } else {
+                            c.fireCd = 0.5
+                        }
+                    }
+                }
+            }
+            c.bond = clamp(c.bond + dt * 0.5, 0.0, 100.0)
+        }
+
+        for (g in comp.ghostEchoes) {
+            g.timer -= dt
+            if (g.timer <= 0.0) {
+                g.timer = 3.0
+                val e = findNearestEnemy(run.heroX, pools)
+                if (e != null) CombatSystem.damageEnemy(state, e, g.dmg, g.elem, pools, bus)
+            }
+        }
+
+        for (c in comp.roster) {
+            if (c.id == "scout" && !c.evolved && c.bond >= 60.0) {
+                c.evolved = true
+                val roll = Random.nextDouble()
+                when {
+                    roll < 0.33 -> { c.name = "Striker"; c.dmg = 6.0 }
+                    roll < 0.66 -> { c.name = "Hunter"; c.dmg = 9.0; c.rate = 0.7 }
+                    else -> { c.name = "Sniper"; c.dmg = 16.0; c.rate = 1.0 }
+                }
+                pools.spawnCallout(480.0, 200.0, "SCOUT EVOLVED: ${c.name}", 0xFFFFCC88L, 1.4)
+            }
+        }
+    }
+
+    private fun findNearestEnemy(heroX: Double, pools: FxPools): Enemy? {
+        var nearest: Enemy? = null
+        var nd = 1e9
+        for (e in pools.enemies.items) {
+            if (!e.active || e.dead) continue
+            val d = hypot(e.x - heroX, e.y - 500.0)
+            if (d < nd) {
+                nd = d
+                nearest = e
+            }
+        }
+        return nearest
+    }
+
+    fun rebootPulse(state: GameState, pools: FxPools): Boolean {
+        val comp = state.companions
+        if (comp.rebootCd > 0.0) return false
+        comp.rebootCd = 25.0
+        comp.syncRate = clamp(comp.syncRate + 25.0, 0.0, 100.0)
+        for (c in comp.roster) c.hp = c.maxHp
+        val run = state.run
+        if (run != null) run.hp = min(run.stats.maxHp, run.hp + 30.0)
+        AudioEngine.fanfare()
+        pools.spawnCallout(run?.heroX ?: 480.0, 460.0, "REBOOT PULSE!", 0xFF66CCFFL, 1.5)
+        return true
+    }
+
+    fun createGhostEcho(state: GameState, power: Double) {
+        state.companions.ghostEchoes.add(GhostEcho(uid = uid(), dmg = 12.0 * power, elem = "true", timer = 0.0))
+    }
+}

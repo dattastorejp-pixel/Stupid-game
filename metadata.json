@@ -1,0 +1,8 @@
+{
+  "name": "Ads Game",
+  "description": "Overworldly Complicated arcade shooter, math-gate runner, and multi-system RPG simulation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

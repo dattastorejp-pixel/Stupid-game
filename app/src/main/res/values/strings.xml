@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ads Game</string>
+    <string name="title_full">ADS GAME: OVERWORLDLY COMPLICATED</string>
+    <string name="tap_to_start">TAP TO START THE RUN</string>
+    <string name="controls_hint">Drag to steer · Auto-fire is on · Tap &amp; hold aims manually</string>
+    <string name="drawer_hint">Open the ALL SYSTEMS DRAWER (bottom-right) for everything else</string>
+    <string name="drawer_toggle">ALL SYSTEMS DRAWER</string>
+    <string name="close_drawer">CLOSE DRAWER</string>
+    <string name="start_run">START RUN</string>
+    <string name="end_run">END RUN</string>
+    <string name="weaponize_entropy">WEAPONIZE ENTROPY</string>
+    <string name="rewarded_ad_btn">OPTIONAL REWARDED AD (0s, NO TRACKING, JUST DOPAMINE)</string>
+    <string name="rewarded_ad_desc">Grants a 30s 3x damage + full heal + 2x fire rate buff.</string>
+</resources>

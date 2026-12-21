@@ -1,0 +1,597 @@
+package com.example.systems
+
+import com.example.engine.AudioEngine
+import com.example.engine.EventBus
+import com.example.engine.FxPools
+import com.example.engine.Gate
+import com.example.engine.clamp
+import com.example.engine.lerp
+import com.example.model.ENEMY_ARCHETYPES
+import com.example.model.GameState
+import com.example.model.RunSnapshotSummary
+import com.example.model.RunState
+import com.example.model.WEAPON_ARCHETYPES
+import com.example.model.WEATHERS
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
+const val LOGICAL_W = 960.0
+const val LOGICAL_H = 600.0
+
+object BridgeSystem {
+    fun startRun(state: GameState, pools: FxPools) {
+        val stats = BuildSystem.computeStats(state)
+        state.meta.totalRuns++
+        state.meta.seed += 1
+        val run = RunState(
+            active = true,
+            hp = stats.maxHp,
+            maxHp = stats.maxHp,
+            stats = stats
+        )
+        state.run = run
+        if (state.meta.chaosLevel > 0) {
+            MetaSystem.rollChaos(state, state.meta.chaosLevel)
+        }
+        val patron = state.hero.patronElem
+        if (patron != null) {
+            run.stats.elemMult[patron] = (run.stats.elemMult[patron] ?: 1.0) + 0.3
+        }
+        if (Random.nextDouble() < 0.5) {
+            MetaSystem.applyModifier(state, pools)
+        }
+        MetaSystem.addChronicle(state, "Run started in ${state.world.sector}")
+        AudioEngine.fanfare()
+        pools.resetRunPools()
+    }
+
+    fun endRun(state: GameState, victory: Boolean, pools: FxPools) {
+        val run = state.run ?: return
+        if (!run.active) return
+        run.active = false
+        state.meta.totalRuns = max(state.meta.totalRuns, 1)
+        state.meta.lastSnapshots.add(
+            RunSnapshotSummary(
+                level = state.hero.level,
+                kills = run.kills,
+                score = run.score
+            )
+        )
+        if (state.meta.lastSnapshots.size > 5) state.meta.lastSnapshots.removeAt(0)
+        state.progression.researchPoints += run.score / 500
+        state.progression.prestige.essence += run.score / 2000
+        state.idle.resources.raw += (run.score / 100).toDouble()
+        state.totalKills += run.kills
+        MetaSystem.addChronicle(
+            state,
+            "${if (victory) "Run completed" else "Run ended"} — score ${run.score}, kills ${run.kills}"
+        )
+        if (!victory) {
+            WorldSystem.onPlayerDeath(state, "run_ended")
+            if (state.meta.variant == "hardcore") {
+                ProgressionSystem.resetHeroProgress(state)
+            }
+        }
+        MetaSystem.unlockSystem(state, "hero")
+        MetaSystem.unlockSystem(state, "world")
+        if (state.totalKills >= 3) MetaSystem.unlockSystem(state, "squad")
+        if (state.progression.prestige.rebirths >= 1) MetaSystem.unlockSystem(state, "prestige")
+        for (imp in state.hero.implants) {
+            imp.wear = clamp(imp.wear + 5.0, 0.0, 100.0)
+        }
+        pools.resetRunPools()
+    }
+
+    private fun spawnEnemy(state: GameState, pools: FxPools) {
+        val run = state.run ?: return
+        val e = pools.enemies.acquire() ?: return
+        val tier = state.world.tier
+        val weights = mutableMapOf(
+            "swarm" to 30.0,
+            "elite" to 14.0 + tier * 4.0 + run.eliteBonus * 20.0,
+            "brute" to 8.0 + tier * 3.0,
+            "caster" to 10.0,
+            "turret" to 6.0,
+            "assassin" to 8.0,
+            "commander" to 2.0 + tier * 2.0
+        )
+        if ((run.chaos?.level ?: 0) >= 3) {
+            weights["elite"] = (weights["elite"] ?: 14.0) + 15.0
+        }
+        val total = weights.values.sum()
+        var r = Random.nextDouble() * total
+        var type = "swarm"
+        for ((k, v) in weights) {
+            r -= v
+            if (r <= 0.0) {
+                type = k
+                break
+            }
+        }
+        val tpl = ENEMY_ARCHETYPES[type] ?: ENEMY_ARCHETYPES.getValue("swarm")
+        val chaosHp = run.chaos?.mods?.find { it.id == "enemy_hp" }?.value ?: 0.0
+        val hpMult = (1.0 + tier * 0.35) * (1.0 + chaosHp)
+
+        e.dead = false
+        e.type = type
+        e.w = tpl.w
+        e.h = tpl.h
+        e.x = 80.0 + Random.nextDouble() * (LOGICAL_W - 160.0)
+        e.y = -40.0
+        e.maxHp = (tpl.hp * hpMult).roundToInt().toDouble()
+        e.hp = e.maxHp
+        e.speed = tpl.speed * (0.9 + Random.nextDouble() * 0.2) * (1.0 - run.enemySlow)
+        e.dmg = tpl.dmg * (1.0 + tier * 0.2)
+        e.elem = tpl.elem
+        e.colorHex = tpl.colorHex
+        e.xp = tpl.xp * (1.0 + tier * 0.2)
+        e.fireCd = tpl.fireCd * (0.6 + Random.nextDouble() * 0.8)
+        e.barrier = 0.0
+        e.armor = 0.0
+        e.evasion = 0.0
+        e.stun = 0.0
+        e.freeze = 0.0
+        e.burn = 0.0
+        e.bleed = 0.0
+        e.corruptStacks = 0.0
+        e.vamp = 0.0
+        e.elems.clear()
+        e.state = "advance"
+        e.stateTimer = 0.0
+        e.isBoss = false
+        e.phase = 0
+        e.affixes.clear()
+        e.eliteName = ""
+
+        if (Random.nextDouble() < 0.15 + tier * 0.05) {
+            val af = AFFIXES.random()
+            af.apply(e)
+            e.affixes.add(af.id)
+            e.eliteName = af.name
+        }
+        if (run.bossCd <= 0.0 && Random.nextDouble() < 0.5) {
+            spawnBoss(state, pools)
+        }
+        val nem = state.world.nemesis
+        if (nem != null && Random.nextDouble() < 0.02) {
+            e.isBoss = true
+            e.maxHp = 400.0 + nem.level * 30.0
+            e.hp = e.maxHp
+            e.dmg *= 1.5
+            e.colorHex = 0xFFFF00FFL
+            e.eliteName = "NEMESIS"
+            e.xp *= 5.0
+        }
+    }
+
+    private fun spawnBoss(state: GameState, pools: FxPools) {
+        val run = state.run ?: return
+        val e = pools.enemies.acquire() ?: return
+        val snapshots = state.meta.lastSnapshots
+        val isParadox = snapshots.isNotEmpty() && Random.nextDouble() < 0.4
+        val snap = if (isParadox) snapshots.random() else null
+
+        e.dead = false
+        e.type = "commander"
+        e.w = 90.0
+        e.h = 90.0
+        e.x = LOGICAL_W / 2.0
+        e.y = -80.0
+        e.maxHp = 600.0 + state.world.tier * 200.0 + (snap?.kills ?: 0) * 20.0
+        e.hp = e.maxHp
+        e.speed = 22.0
+        e.dmg = 26.0 + state.world.tier * 8.0
+        e.elem = "physical"
+        e.colorHex = if (isParadox) 0xFFFF00FFL else 0xFFFFFF66L
+        e.xp = 200.0
+        e.fireCd = 1.2
+        e.barrier = 0.0
+        e.armor = 40.0
+        e.evasion = 0.05
+        e.stun = 0.0
+        e.freeze = 0.0
+        e.burn = 0.0
+        e.bleed = 0.0
+        e.corruptStacks = 0.0
+        e.vamp = 0.0
+        e.elems.clear()
+        e.state = "advance"
+        e.stateTimer = 0.0
+        e.isBoss = true
+        e.phase = 1
+        e.affixes.clear()
+        e.eliteName = if (isParadox) "PARADOX BOSS" else "BOSS"
+        run.boss = e
+        run.bossCd = 70.0
+        pools.spawnCallout(
+            LOGICAL_W / 2.0,
+            120.0,
+            "${if (isParadox) "PARADOX BOSS: " else "BOSS: "}${e.eliteName}",
+            0xFFFF66FFL,
+            1.6
+        )
+        AudioEngine.alarm()
+    }
+
+    private fun spawnGate(pools: FxPools) {
+        val g = pools.gates.acquire() ?: return
+        val r = Random.nextDouble()
+        val kind = when {
+            r < 0.35 -> "add"
+            r < 0.60 -> "mul"
+            r < 0.80 -> "sub"
+            else -> "encrypted"
+        }
+        g.kind = kind
+        g.x = 100.0 + Random.nextDouble() * (LOGICAL_W - 200.0)
+        g.y = -60.0
+        g.w = 96.0
+        g.h = 56.0
+        g.applied = false
+        g.decrypted = kind != "encrypted"
+        g.hp = if (kind == "encrypted") 30.0 else 0.0
+        g.value = when (kind) {
+            "add" -> 1 + Random.nextInt(3)
+            "mul" -> 2
+            else -> 1
+        }
+        g.doubleCross = Random.nextDouble() < 0.08
+        g.colorHex = when {
+            g.doubleCross -> 0xFFFFCC88L
+            kind == "add" -> 0xFF66CCFFL
+            kind == "mul" -> 0xFF66FF66L
+            kind == "sub" -> 0xFFFF6666L
+            else -> 0xFFFFCC66L
+        }
+    }
+
+    private fun applyGate(state: GameState, g: Gate, pools: FxPools) {
+        val run = state.run ?: return
+        if (g.applied) return
+        g.applied = true
+        run.gateChain++
+        run.gateChainTimer = 2.5
+        val chainMult = 1.0 + run.gateChain * 0.1
+        val valNum = g.value * chainMult * run.gateMult
+        if (g.doubleCross) {
+            WorldSystem.applyDoubleCross(state, WorldSystem.rollDoubleCross(), pools)
+            AudioEngine.clang()
+            pools.gates.release(g)
+            return
+        }
+        when (g.kind) {
+            "add" -> {
+                run.multiplier += valNum
+                run.score += (valNum * 50.0).roundToInt()
+                pools.spawnCallout(g.x, g.y, "+${String.format("%.1f", valNum)}", 0xFF66CCFFL, 1.2)
+                AudioEngine.gateGood()
+            }
+            "mul" -> {
+                run.multiplier *= valNum
+                run.score += (valNum * 100.0).roundToInt()
+                pools.spawnCallout(g.x, g.y, "×${String.format("%.1f", valNum)}", 0xFF66FF66L, 1.4)
+                AudioEngine.gateGood()
+            }
+            "sub" -> {
+                run.multiplier = max(1.0, run.multiplier - valNum)
+                pools.spawnCallout(g.x, g.y, "-${String.format("%.1f", valNum)}", 0xFFFF6666L, 1.2)
+                AudioEngine.gateBad()
+            }
+        }
+        pools.spawnParticles(g.x, g.y, g.colorHex, 10)
+        pools.gates.release(g)
+    }
+
+    private fun fireWeapon(state: GameState, targetX: Double, targetY: Double, pools: FxPools) {
+        val run = state.run ?: return
+        val h = state.hero
+        val w = h.weapons.getOrNull(h.activeWeapon) ?: return
+        val arch = WEAPON_ARCHETYPES.find { it.id == w.arch } ?: return
+        val s = run.stats
+        val heatMult = s.heatMult * (if (run.weather == "blackout") 2.0 else 1.0)
+        if (h.heatState == "Meltdown") return
+
+        val gemProj = h.gems.sumOf { g -> g.supports.count { it.id == "multishot" } }
+        val gemPierce = h.gems.sumOf { g -> g.supports.count { it.id == "pierce" } }
+        val gemChain = h.gems.sumOf { g -> g.supports.count { it.id == "chain" } }
+        val gemEcho = h.gems.sumOf { g -> g.supports.count { it.id == "echo" } }
+
+        val projCount = arch.proj + (if ("multishot" in w.mods) 1 else 0) + gemProj
+        val pierce = arch.pierce + (if ("pierce" in w.mods) 1 else 0) + gemPierce
+        val chain = arch.chain + (if ("chain" in w.mods) 1 else 0) + gemChain
+        val echo = arch.echo + (if ("echo" in w.mods) 1 else 0) + gemEcho
+        val dmg = arch.dmg * (1.0 + (w.level - 1) * 0.15) * (if (h.heatState == "Overclock") 1.3 else 1.0)
+
+        for (i in 0 until projCount) {
+            val p = pools.projectiles.acquire() ?: break
+            val spread = arch.spread * (if (projCount > 1) (i - (projCount - 1) / 2.0) else 0.0) +
+                (Random.nextDouble() - 0.5) * 0.02
+            val dx = targetX - run.heroX
+            val dy = targetY - 520.0
+            val dist = max(1.0, hypot(dx, dy))
+            val spd = 700.0 * (1.0 - h.latency * 0.5)
+            p.x = run.heroX
+            p.y = 520.0
+            p.vx = (dx / dist) * spd + spread * 300.0
+            p.vy = (dy / dist) * spd
+            p.dmg = dmg
+            p.elem = w.elem
+            p.pierce = pierce
+            p.chain = chain
+            p.echo = echo
+            p.owner = "player"
+            p.life = 2.0
+            p.radius = 3.5
+            p.colorHex = arch.colorHex
+            p.aoe = arch.aoe
+            p.hitSet.clear()
+            p.sourceWeapon = arch.id
+        }
+        h.heat += arch.heat * heatMult
+        run.shotThisFrame = true
+        AudioEngine.shoot()
+    }
+
+    fun tickBridge(state: GameState, dt: Double, pools: FxPools, bus: EventBus) {
+        pools.tickFx(dt)
+        val run = state.run ?: return
+        if (!run.active) return
+
+        if (run.adBuffActive) {
+            run.adBuffTimer -= dt
+            if (run.adBuffTimer <= 0.0) {
+                run.adBuffActive = false
+                run.stats.dmgMult /= 3.0
+                run.stats.rateMult /= 2.0
+            }
+        }
+
+        run.statTimer += dt
+        if (run.statTimer > 0.3) {
+            run.statTimer = 0.0
+            val recomputed = BuildSystem.computeStats(state)
+            if (run.adBuffActive) {
+                recomputed.dmgMult *= 3.0
+                recomputed.rateMult *= 2.0
+            }
+            for (m in run.modifiers) m.apply(run)
+            val patron = state.hero.patronElem
+            if (patron != null) {
+                recomputed.elemMult[patron] = (recomputed.elemMult[patron] ?: 1.0) + 0.3
+            }
+            run.stats = recomputed
+            run.maxHp = recomputed.maxHp
+        }
+
+        run.t += dt
+        run.speed = 200.0 + min(420.0, run.t * 4.0) + (state.world.tier - 1) * 40.0
+        run.distance += run.speed * dt
+        run.heroX = lerp(run.heroX, run.heroTargetX, min(1.0, dt * 12.0))
+        run.heroX = clamp(run.heroX, 40.0, LOGICAL_W - 40.0)
+
+        run.gateCd -= dt
+        if (run.gateCd <= 0.0) {
+            run.gateCd = 0.9 - run.gateBonus * 0.3
+            spawnGate(pools)
+        }
+        run.spawnCd -= dt
+        if (run.spawnCd <= 0.0) {
+            run.spawnCd = max(0.18, 0.55 - min(0.3, run.t * 0.002) - run.swarmBonus * 0.2)
+            spawnEnemy(state, pools)
+        }
+        run.bossCd -= dt
+        run.weatherTimer -= dt
+        if (run.weatherTimer <= 0.0) {
+            run.weatherTimer = 25.0 + Random.nextDouble() * 20.0
+            val w = WEATHERS.random()
+            if (w.id != run.weather) {
+                run.weather = w.id
+                pools.spawnCallout(LOGICAL_W / 2.0, 60.0, "WEATHER: ${w.name}", 0xFF88CCFFL, 1.2)
+            }
+        }
+        if (Random.nextDouble() < dt * 0.03) MetaSystem.rollAnomaly(state, pools)
+        if (Random.nextDouble() < dt * 0.02) MetaSystem.rollProphecy(state, pools)
+
+        val h = state.hero
+        val w = h.weapons.getOrNull(h.activeWeapon)
+        if (w != null) {
+            val arch = WEAPON_ARCHETYPES.find { it.id == w.arch }
+            if (arch != null) {
+                run.fireCd -= dt * run.stats.rateMult * (if (h.heatState == "Overclock") 1.4 else 1.0)
+                if (run.fireCd <= 0.0) {
+                    var tx: Double? = null
+                    var ty: Double? = null
+                    if (run.mouseAim) {
+                        tx = run.mouseX
+                        ty = run.mouseY
+                    } else {
+                        var nd = 1e9
+                        for (e in pools.enemies.items) {
+                            if (!e.active || e.dead) continue
+                            val d = hypot(e.x - run.heroX, e.y - 520.0)
+                            if (d < nd) {
+                                nd = d
+                                tx = e.x
+                                ty = e.y
+                            }
+                        }
+                        if (tx == null) {
+                            for (g in pools.gates.items) {
+                                if (!g.active || g.decrypted) continue
+                                val d = hypot(g.x - run.heroX, g.y - 520.0)
+                                if (d < nd) {
+                                    nd = d
+                                    tx = g.x
+                                    ty = g.y
+                                }
+                            }
+                        }
+                    }
+                    if (tx != null && ty != null) {
+                        fireWeapon(state, tx, ty, pools)
+                        run.fireCd = arch.rate
+                    }
+                }
+            }
+        }
+
+        for (p in pools.projectiles.items) {
+            if (!p.active) continue
+            p.life -= dt
+            if (p.life <= 0.0) {
+                pools.projectiles.release(p)
+                continue
+            }
+            p.x += p.vx * dt
+            p.y += p.vy * dt
+            if (p.y < -40.0 || p.y > LOGICAL_H + 40.0 || p.x < -40.0 || p.x > LOGICAL_W + 40.0) {
+                pools.projectiles.release(p)
+                continue
+            }
+            if (p.owner == "player") {
+                for (e in pools.enemies.items) {
+                    if (!e.active || e.dead) continue
+                    if (e in p.hitSet) continue
+                    if (abs(p.x - e.x) < e.w / 2.0 + p.radius && abs(p.y - e.y) < e.h / 2.0 + p.radius) {
+                        p.hitSet.add(e)
+                        CombatSystem.damageEnemy(state, e, p.dmg, p.elem, pools, bus)
+                        if (p.aoe > 0.0) {
+                            for (o in pools.enemies.items) {
+                                if (!o.active || o.dead || o === e) continue
+                                if (hypot(o.x - e.x, o.y - e.y) < p.aoe) {
+                                    CombatSystem.damageEnemy(state, o, p.dmg * 0.5, p.elem, pools, bus)
+                                }
+                            }
+                            pools.spawnParticles(p.x, p.y, p.colorHex, 8)
+                        }
+                        if (p.chain > 0) {
+                            var chained = 0
+                            for (o in pools.enemies.items) {
+                                if (!o.active || o.dead || o === e || chained >= p.chain) continue
+                                if (hypot(o.x - e.x, o.y - e.y) < 140.0) {
+                                    CombatSystem.damageEnemy(state, o, p.dmg * 0.6, "lightning", pools, bus)
+                                    chained++
+                                }
+                            }
+                        }
+                        if (p.pierce > 0) {
+                            p.pierce--
+                        } else {
+                            pools.projectiles.release(p)
+                            break
+                        }
+                    }
+                }
+                if (!p.active) continue
+                for (g in pools.gates.items) {
+                    if (!g.active || g.decrypted) continue
+                    if (abs(p.x - g.x) < g.w / 2.0 && abs(p.y - g.y) < g.h / 2.0) {
+                        g.hp -= p.dmg
+                        pools.spawnParticles(p.x, p.y, 0xFFFFCC66L, 3)
+                        if (g.hp <= 0.0) {
+                            g.decrypted = true
+                            pools.spawnCallout(g.x, g.y - 20.0, "DECRYPTED!", 0xFF66FF66L, 1.3)
+                            AudioEngine.zap()
+                        }
+                        pools.projectiles.release(p)
+                        break
+                    }
+                }
+            } else {
+                if (abs(p.x - run.heroX) < 26.0 && abs(p.y - 520.0) < 26.0) {
+                    CombatSystem.damagePlayer(state, p.dmg, pools, bus)
+                    pools.spawnParticles(p.x, p.y, 0xFFFF6666L, 4)
+                    pools.projectiles.release(p)
+                }
+            }
+        }
+
+        for (e in pools.enemies.items) {
+            if (!e.active) continue
+            if (e.dead) {
+                pools.enemies.release(e)
+                continue
+            }
+            if (e.freeze > 0.0) {
+                e.freeze -= dt
+            } else {
+                e.y += e.speed * dt * (if (e.isBoss) 0.5 else 1.0)
+            }
+            e.stateTimer -= dt
+            if (e.stateTimer <= 0.0) {
+                e.stateTimer = 1.5 + Random.nextDouble() * 2.0
+                e.state = when (e.state) {
+                    "advance" -> if (Random.nextDouble() < 0.5) "flank" else "attack"
+                    else -> "advance"
+                }
+            }
+            if (e.state == "flank") {
+                e.x += kotlin.math.sin(e.y * 0.02 + e.x * 0.01) * 40.0 * dt
+            }
+            e.x = clamp(e.x, 40.0, LOGICAL_W - 40.0)
+            e.fireCd -= dt
+            if (e.fireCd <= 0.0 && e.y > 40.0 && e.y < 500.0) {
+                e.fireCd = (if (e.isBoss) 0.7 else 1.6) + Random.nextDouble() * 1.5
+                val p = pools.projectiles.acquire()
+                if (p != null) {
+                    p.x = e.x
+                    p.y = e.y
+                    val dx = run.heroX - e.x
+                    val dy = 520.0 - e.y
+                    val d = max(1.0, hypot(dx, dy))
+                    val spd = 260.0
+                    p.vx = (dx / d) * spd
+                    p.vy = (dy / d) * spd
+                    p.dmg = e.dmg
+                    p.elem = e.elem
+                    p.pierce = 0
+                    p.chain = 0
+                    p.echo = 0
+                    p.owner = "enemy"
+                    p.life = 3.0
+                    p.radius = 4.5
+                    p.colorHex = e.colorHex
+                    p.aoe = 0.0
+                    p.hitSet.clear()
+                }
+            }
+            if (e.isBoss && e.phase == 1 && e.hp < e.maxHp * 0.5) {
+                e.phase = 2
+                e.speed *= 1.8
+                e.dmg *= 1.5
+                e.fireCd = 0.4
+                pools.spawnCallout(e.x, e.y - 40.0, "PHASE 2!", 0xFFFF8888L, 1.6)
+                AudioEngine.bassDrop()
+            }
+            if (e.y > LOGICAL_H + 60.0) {
+                pools.enemies.release(e)
+            }
+        }
+
+        for (g in pools.gates.items) {
+            if (!g.active) continue
+            g.y += run.speed * dt * 0.9
+            if (g.y > LOGICAL_H + 80.0) {
+                pools.gates.release(g)
+                continue
+            }
+            if (!g.applied && abs(g.x - run.heroX) < g.w / 2.0 + 24.0 && abs(g.y - 520.0) < g.h / 2.0 + 24.0) {
+                if (g.decrypted) {
+                    applyGate(state, g, pools)
+                } else {
+                    run.multiplier = max(1.0, run.multiplier * 0.9)
+                    pools.spawnCallout(g.x, g.y, "ENCRYPTED!", 0xFFFF6666L, 1.2)
+                    g.applied = true
+                    pools.gates.release(g)
+                }
+            }
+        }
+
+        CombatSystem.tickCombat(state, dt, pools, bus)
+        if (run.hp <= 0.0) endRun(state, false, pools)
+    }
+}
