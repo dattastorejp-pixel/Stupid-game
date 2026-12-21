@@ -340,6 +340,7 @@ object BridgeSystem {
             p.aoe = arch.aoe
             p.hitSet.clear()
             p.sourceWeapon = arch.id
+            p.sourceEnemy = null
         }
         h.heat += arch.heat * heatMult
         run.shotThisFrame = true
