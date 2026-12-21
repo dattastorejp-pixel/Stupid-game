@@ -498,6 +498,17 @@ object BridgeSystem {
                                 }
                             }
                         }
+                        if (p.echo > 0) {
+                            var echoed = 0
+                            for (o in pools.enemies.items) {
+                                if (!o.active || o.dead || o === e || o in p.hitSet || echoed >= p.echo) continue
+                                if (hypot(o.x - e.x, o.y - e.y) < 180.0) {
+                                    p.hitSet.add(o)
+                                    CombatSystem.damageEnemy(state, o, p.dmg * 0.5, p.elem, pools, bus)
+                                    echoed++
+                                }
+                            }
+                        }
                         if (p.pierce > 0) {
                             p.pierce--
                         } else {
