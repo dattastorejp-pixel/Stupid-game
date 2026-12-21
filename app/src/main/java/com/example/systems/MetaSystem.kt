@@ -1,6 +1,7 @@
 package com.example.systems
 
 import com.example.engine.AudioEngine
+import com.example.engine.EventBus
 import com.example.engine.FxPools
 import com.example.model.ANOMALIES
 import com.example.model.ActiveProphecy
@@ -64,7 +65,7 @@ object MetaSystem {
         if (state.chronicle.size > 200) state.chronicle.removeAt(0)
     }
 
-    fun entropyWeaponize(state: GameState, pools: FxPools): Boolean {
+    fun entropyWeaponize(state: GameState, pools: FxPools, bus: EventBus): Boolean {
         val run = state.run ?: return false
         if (run.entropy < 50.0) return false
         val dmg = run.entropy * 2.0
@@ -73,7 +74,7 @@ object MetaSystem {
             if (!e.active || e.dead) continue
             e.hp -= dmg
             if (e.hp <= 0.0) {
-                CombatSystem.killEnemy(state, e, pools, com.example.engine.EventBus())
+                CombatSystem.killEnemy(state, e, pools, bus)
             }
         }
         pools.spawnCallout(run.heroX, 300.0, "ENTROPY WEAPONIZED!", 0xFFFF66FFL, 1.5)
