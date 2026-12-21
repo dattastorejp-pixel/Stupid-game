@@ -54,7 +54,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HeroTabContent(vm: GameViewModel) {
+fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
     val s = vm.state
     val st = BuildSystem.computeStats(s)
     val resources = s.idle.resources
