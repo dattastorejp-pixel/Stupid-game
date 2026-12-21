@@ -572,6 +572,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         refreshUi()
     }
 
+    fun toggleAutoAim() {
+        state.meta.autoAim = !state.meta.autoAim
+        saveNow()
+        refreshUi()
+    }
+
     fun toggleGodmode() {
         state.meta.godmode = !state.meta.godmode
         refreshUi()
