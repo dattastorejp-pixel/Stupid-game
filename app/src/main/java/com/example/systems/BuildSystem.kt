@@ -261,7 +261,6 @@ object BuildSystem {
                 KEYSTONES.find { it.id == n.keystone }?.apply?.invoke(s)
             }
         }
-        s.maxHp = (100.0 + s.vit * 15.0) * s.hpMult
         s.dmgMult += (s.str - 5) * 0.01
         s.moveMult += (s.agi - 5) * 0.005
         s.armor += s.str * 1.5
@@ -270,7 +269,6 @@ object BuildSystem {
         s.crit += s.dex * 0.008
         s.dodge += s.agi * 0.002
         s.luckMult += s.luk * 0.01
-        s.maxHp += (h.level - 1) * 20.0
 
         for (g in h.gems) {
             s.elemMult[g.elem] = (s.elemMult[g.elem] ?: 1.0) + 0.15 * g.level / 20.0
@@ -302,11 +300,16 @@ object BuildSystem {
         }
         val pr = state.progression.prestige
         s.dmgMult += pr.lineage * 0.05 + pr.paragon * 0.01
-        s.maxHp *= 1.0 + pr.lineage * 0.03
+        // Rebuild max HP after every support, implant, research and relic modifier.
+        s.maxHp = ((100.0 + s.vit * 15.0) * s.hpMult + (h.level - 1) * 20.0) *
+            (1.0 + pr.lineage * 0.03)
         s.maxHp = s.maxHp.coerceAtLeast(10.0)
         s.dmgMult = s.dmgMult.coerceAtLeast(0.1)
         s.rateMult = s.rateMult.coerceAtLeast(0.1)
         s.heatMult = s.heatMult.coerceAtLeast(0.1)
+        s.moveMult = s.moveMult.coerceIn(0.25, 2.5)
+        s.evasion = s.evasion.coerceAtLeast(0.0)
+        s.dodge = s.dodge.coerceIn(0.0, 0.75)
         return s
     }
 
