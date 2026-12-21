@@ -63,8 +63,6 @@ fun MetaProgressionScreen(vm: GameViewModel) {
     val activeTab by vm.activeTab.collectAsStateWithLifecycle()
     val uiVer by vm.uiVersion.collectAsStateWithLifecycle()
 
-    @Suppress("UNUSED_VARIABLE")
-    val v = uiVer
     val state = vm.state
 
     val metaTabs = DRAWER_TABS.filter { it.id != "bridge" }
@@ -235,13 +233,13 @@ fun MetaProgressionScreen(vm: GameViewModel) {
                     }
                 } else {
                     when (currentTab) {
-                        "hero" -> HeroTabContent(vm)
-                        "neural" -> NeuralTabContent(vm)
-                        "squad" -> SquadTabContent(vm)
-                        "world" -> WorldTabContent(vm)
-                        "habitat" -> HabitatTabContent(vm)
-                        "prestige" -> PrestigeTabContent(vm)
-                        "codex" -> CodexTabContent(vm)
+                        "hero" -> HeroTabContent(vm, uiVer)
+                        "neural" -> NeuralTabContent(vm, uiVer)
+                        "squad" -> SquadTabContent(vm, uiVer)
+                        "world" -> WorldTabContent(vm, uiVer)
+                        "habitat" -> HabitatTabContent(vm, uiVer)
+                        "prestige" -> PrestigeTabContent(vm, uiVer)
+                        "codex" -> CodexTabContent(vm, uiVer)
                     }
                 }
                 Spacer(Modifier.height(20.dp))
