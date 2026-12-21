@@ -47,15 +47,22 @@ import com.example.R
 import com.example.engine.clamp
 import com.example.systems.LOGICAL_H
 import com.example.systems.LOGICAL_W
+import com.example.ui.components.ButtonTone
+import com.example.ui.components.CyberButton
+import com.example.ui.theme.AcidLime
+import com.example.ui.theme.AshSlate
+import com.example.ui.theme.BoneWhite
 import com.example.ui.theme.BorderBright
+import com.example.ui.theme.BrightViolet
 import com.example.ui.theme.CrimsonRed
 import com.example.ui.theme.DeepSpace
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.NeonMagenta
+import com.example.ui.theme.ObsidianPanel
 import com.example.ui.theme.SoftRed
-import com.example.ui.theme.TabBg
+import com.example.ui.theme.SpectralViolet
 import com.example.ui.theme.TelemetryGreen
 import com.example.ui.theme.VoidBlack
 import com.example.viewmodel.GameViewModel
@@ -98,45 +105,25 @@ fun ArcadeArenaScreen(vm: GameViewModel) {
 
         // Bottom-left MENU button & Bottom-right ALL SYSTEMS DRAWER toggle
         if (!drawerOpen) {
-            Button(
-                onClick = { vm.returnToMainMenu() },
-                shape = RoundedCornerShape(4.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = TabBg,
-                    contentColor = NeonCyan
-                ),
+            CyberButton(
+                text = "◂ ${stringResource(R.string.menu_back_btn)}",
+                tone = ButtonTone.DEFAULT,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .navigationBarsPadding()
                     .padding(10.dp)
-                    .border(1.dp, BorderBright, RoundedCornerShape(4.dp))
                     .testTag("game_menu_button")
-            ) {
-                Text(
-                    text = "◂ ${stringResource(R.string.menu_back_btn)}",
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
+            ) { vm.returnToMainMenu() }
 
-            Button(
-                onClick = { vm.toggleDrawer() },
-                shape = RoundedCornerShape(4.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = TabBg,
-                    contentColor = NeonCyan
-                ),
+            CyberButton(
+                text = "▤ ${stringResource(R.string.drawer_toggle)}",
+                tone = ButtonTone.GOLD,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
                     .padding(10.dp)
-                    .border(1.dp, BorderBright, RoundedCornerShape(4.dp))
                     .testTag("drawer_toggle_button")
-            ) {
-                Text(
-                    text = "▤ ${stringResource(R.string.drawer_toggle)}",
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
+            ) { vm.toggleDrawer() }
         }
     }
 }
@@ -209,7 +196,7 @@ private fun ArcadeCanvas(
         // Arena backdrop
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(DeepSpace, Color(0xFF04060C)),
+                colors = listOf(DeepSpace, VoidBlack),
                 startY = oy,
                 endY = oy + LOGICAL_H.toFloat() * s
             ),
@@ -225,7 +212,7 @@ private fun ArcadeCanvas(
         while (gy < LOGICAL_H) {
             if (gy >= 0.0) {
                 drawLine(
-                    color = Color(0x263C78B4),
+                    color = Color(0x249D4EDD),
                     start = Offset(lx(0.0), ly(gy)),
                     end = Offset(lx(LOGICAL_W), ly(gy)),
                     strokeWidth = 1f
@@ -236,7 +223,7 @@ private fun ArcadeCanvas(
         var gx = 120.0
         while (gx < LOGICAL_W) {
             drawLine(
-                color = Color(0x1F50A0FF),
+                color = Color(0x1AB8FF3B),
                 start = Offset(lx(gx), ly(0.0)),
                 end = Offset(lx(gx), ly(LOGICAL_H)),
                 strokeWidth = 1f
@@ -250,20 +237,20 @@ private fun ArcadeCanvas(
             textPaint.textAlign = Paint.Align.CENTER
             textPaint.isFakeBoldText = true
             textPaint.textSize = 28f * s
-            textPaint.color = 0xFF88CCFF.toInt()
+            textPaint.color = 0xFFF1F5F9.toInt()
             nc.drawText("ADS GAME: OVERWORLDLY COMPLICATED", lx(LOGICAL_W / 2.0), ly(240.0), textPaint)
 
             textPaint.isFakeBoldText = false
             textPaint.textSize = 16f * s
-            textPaint.color = 0xFF77AACC.toInt()
+            textPaint.color = 0xFFC77DFF.toInt()
             nc.drawText("TAP ANYWHERE TO START THE RUN", lx(LOGICAL_W / 2.0), ly(290.0), textPaint)
 
             textPaint.textSize = 12f * s
-            textPaint.color = 0xFF667788.toInt()
+            textPaint.color = 0xFFA2A2B8.toInt()
             nc.drawText("Drag to steer · Auto-fire is on · Drag aims manually", lx(LOGICAL_W / 2.0), ly(330.0), textPaint)
             nc.drawText("Open ALL SYSTEMS DRAWER (bottom-right) for everything else", lx(LOGICAL_W / 2.0), ly(350.0), textPaint)
 
-            textPaint.color = 0xFF88FF88.toInt()
+            textPaint.color = 0xFFB8FF3B.toInt()
             nc.drawText(
                 "Level ${state.hero.level} · ${state.progression.prestige.essence} Essence · ${state.meta.totalRuns} runs",
                 lx(LOGICAL_W / 2.0),
@@ -431,40 +418,40 @@ private fun ArcadeCanvas(
 
         // Canvas Run Bars (bottom-left of arena so they never collide with top HUD)
         val barY = 552.0
-        drawRect(Color(0x88000000), Offset(lx(20.0), ly(barY)), Size(ls(220.0), ls(14.0)))
+        drawRect(Color(0x9909090B), Offset(lx(20.0), ly(barY)), Size(ls(220.0), ls(14.0)))
         val hpFrac = clamp(run.hp / run.stats.maxHp, 0.0, 1.0)
-        drawRect(Color(0xFF44FF88), Offset(lx(20.0), ly(barY)), Size(ls(220.0 * hpFrac), ls(14.0)))
-        drawRect(Color(0xFF22AA66), Offset(lx(20.0), ly(barY)), Size(ls(220.0), ls(14.0)), style = Stroke(1f * s))
+        drawRect(AcidLime, Offset(lx(20.0), ly(barY)), Size(ls(220.0 * hpFrac), ls(14.0)))
+        drawRect(AshSlate, Offset(lx(20.0), ly(barY)), Size(ls(220.0), ls(14.0)), style = Stroke(1f * s))
         textPaint.textAlign = Paint.Align.LEFT
         textPaint.isFakeBoldText = false
         textPaint.textSize = 10f * s
-        textPaint.color = 0xFFFFFFFF.toInt()
+        textPaint.color = 0xFFF1F5F9.toInt()
         nc.drawText("HP ${kotlin.math.ceil(run.hp).toInt()}/${run.stats.maxHp.roundToInt()}", lx(26.0), ly(barY + 11.0), textPaint)
 
         val heat = state.hero.heat
         val heatColor = when {
-            heat >= 150.0 -> Color(0xFFFF4444)
-            heat >= 100.0 -> Color(0xFFFFCC66)
-            else -> Color(0xFF66CCFF)
+            heat >= 150.0 -> CrimsonRed
+            heat >= 100.0 -> BrightViolet
+            else -> AcidLime
         }
-        drawRect(Color(0x88000000), Offset(lx(20.0), ly(barY + 18.0)), Size(ls(220.0), ls(10.0)))
+        drawRect(Color(0x9909090B), Offset(lx(20.0), ly(barY + 18.0)), Size(ls(220.0), ls(10.0)))
         drawRect(heatColor, Offset(lx(20.0), ly(barY + 18.0)), Size(ls(220.0 * clamp(heat / 150.0, 0.0, 1.0)), ls(10.0)))
-        drawRect(Color(0xFF223344), Offset(lx(20.0), ly(barY + 18.0)), Size(ls(220.0), ls(10.0)), style = Stroke(1f * s))
+        drawRect(AshSlate, Offset(lx(20.0), ly(barY + 18.0)), Size(ls(220.0), ls(10.0)), style = Stroke(1f * s))
         textPaint.textSize = 8.5f * s
         nc.drawText("HEAT ${heat.roundToInt()} · ${state.hero.heatState}", lx(26.0), ly(barY + 26.5), textPaint)
 
         val bwRatio = clamp(state.hero.bandwidthUsed / state.hero.bandwidth.coerceAtLeast(1.0), 0.0, 1.0)
-        drawRect(Color(0x88000000), Offset(lx(20.0), ly(barY + 31.0)), Size(ls(220.0), ls(7.0)))
+        drawRect(Color(0x9909090B), Offset(lx(20.0), ly(barY + 31.0)), Size(ls(220.0), ls(7.0)))
         drawRect(
-            if (state.hero.bandwidthUsed > state.hero.bandwidth) CrimsonRed else NeonCyan,
+            if (state.hero.bandwidthUsed > state.hero.bandwidth) CrimsonRed else SpectralViolet,
             Offset(lx(20.0), ly(barY + 31.0)),
             Size(ls(220.0 * bwRatio), ls(7.0))
         )
-        drawRect(Color(0xFF223344), Offset(lx(20.0), ly(barY + 31.0)), Size(ls(220.0), ls(7.0)), style = Stroke(1f * s))
+        drawRect(AshSlate, Offset(lx(20.0), ly(barY + 31.0)), Size(ls(220.0), ls(7.0)), style = Stroke(1f * s))
 
         textPaint.textAlign = Paint.Align.LEFT
         textPaint.textSize = 10f * s
-        textPaint.color = 0xFFAA66FF.toInt()
+        textPaint.color = 0xFFC77DFF.toInt()
         nc.drawText("ENTROPY ${run.entropy.roundToInt()}/100", lx(260.0), ly(barY + 24.0), textPaint)
     }
 }
@@ -492,16 +479,16 @@ private fun HudBadges(vm: GameViewModel, uiVersion: Long, modifier: Modifier = M
             ) {
                 HudBadge(
                     run.weather.uppercase(),
-                    if (run.weather != "none") Color(0xFFAA3333) else BorderBright,
-                    if (run.weather != "none") SoftRed else Color(0xFFCCFFEE)
+                    if (run.weather != "none") CrimsonRed else BorderBright,
+                    if (run.weather != "none") SoftRed else BoneWhite
                 )
                 HudBadge("LV ${s.hero.level}")
                 HudBadge("${s.progression.prestige.essence} ESSENCE")
                 if (s.hero.heatState != "Safe") {
                     HudBadge(
                         s.hero.heatState.uppercase(),
-                        if (s.hero.heatState == "Meltdown") Color(0xFFAA3333) else Color(0xFF22AA66),
-                        if (s.hero.heatState == "Meltdown") SoftRed else NeonGreen
+                        if (s.hero.heatState == "Meltdown") CrimsonRed else AcidLime,
+                        if (s.hero.heatState == "Meltdown") SoftRed else AcidLime
                     )
                 }
             }
@@ -511,10 +498,10 @@ private fun HudBadges(vm: GameViewModel, uiVersion: Long, modifier: Modifier = M
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     run.chaos?.let {
-                        HudBadge("CHAOS ${it.level}: ${it.name}", NeonMagenta, NeonMagenta)
+                        HudBadge("CHAOS ${it.level}: ${it.name}", NeonMagenta, BrightViolet)
                     }
                     run.prophecy?.let {
-                        HudBadge("${it.def.name} (${kotlin.math.ceil(it.timer).toInt()}s)", Color(0xFFAA8844), Color(0xFFFFCC88))
+                        HudBadge("${it.def.name} (${kotlin.math.ceil(it.timer).toInt()}s)", SpectralViolet, BrightViolet)
                     }
                 }
             }
@@ -542,8 +529,8 @@ private fun HudBadges(vm: GameViewModel, uiVersion: Long, modifier: Modifier = M
 @Composable
 private fun HudBadge(
     text: String,
-    borderColor: Color = Color(0xFF2A4A6A),
-    textColor: Color = Color(0xFFCCFFEE)
+    borderColor: Color = AshSlate,
+    textColor: Color = BoneWhite
 ) {
     Text(
         text = text,
@@ -551,7 +538,7 @@ private fun HudBadge(
         fontSize = 10.sp,
         fontWeight = FontWeight.Medium,
         modifier = Modifier
-            .background(Color(0xCC08101C), RoundedCornerShape(3.dp))
+            .background(ObsidianPanel.copy(alpha = 0.85f), RoundedCornerShape(3.dp))
             .border(1.dp, borderColor, RoundedCornerShape(3.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp)
     )

@@ -33,7 +33,12 @@ import com.example.ui.components.CyberButton
 import com.example.ui.components.KeyValRow
 import com.example.ui.components.MiniNote
 import com.example.ui.components.SectionHeader
+import com.example.ui.theme.AcidLime
+import com.example.ui.theme.AshSlate
+import com.example.ui.theme.BoneWhite
 import com.example.ui.theme.PanelBg
+import com.example.ui.theme.SignalRed
+import com.example.ui.theme.SpectralViolet
 import com.example.viewmodel.GameViewModel
 import kotlin.math.roundToInt
 
@@ -54,10 +59,10 @@ fun NeuralTabContent(vm: GameViewModel, refreshVersion: Long) {
                     val idx = row * 5 + col
                     val cell = s.hero.sockets.getOrNull(idx)
                     val (borderColor, bgColor) = when (cell?.polarity) {
-                        "cyan" -> Color(0xFF33CCFF) to Color(0xFF0A2432)
-                        "magenta" -> Color(0xFFFF33CC) to Color(0xFF2A0A28)
-                        "amber" -> Color(0xFFFFCC33) to Color(0xFF2A220A)
-                        else -> Color(0xFF223344) to PanelBg
+                        "cyan" -> AcidLime to Color(0xFF14200B)
+                        "magenta" -> SpectralViolet to Color(0xFF1E112E)
+                        "amber" -> SignalRed to Color(0xFF260B12)
+                        else -> AshSlate to PanelBg
                     }
                     val label = cell?.item?.name?.split(" ")?.firstOrNull()
                         ?: cell?.polarity?.first()?.uppercase()
@@ -75,7 +80,7 @@ fun NeuralTabContent(vm: GameViewModel, refreshVersion: Long) {
                     ) {
                         Text(
                             text = label,
-                            color = Color(0xFFCCFFEE),
+                            color = BoneWhite,
                             fontSize = 9.sp,
                             textAlign = TextAlign.Center
                         )
@@ -115,7 +120,7 @@ fun NeuralTabContent(vm: GameViewModel, refreshVersion: Long) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("${imp.name} (wear ${imp.wear.roundToInt()}%)", color = Color(0xFFCCFFEE), fontSize = 11.sp)
+            Text("${imp.name} (wear ${imp.wear.roundToInt()}%)", color = BoneWhite, fontSize = 11.sp)
             CyberButton("RECALIBRATE (5 ref)") { vm.recalibrateImplant(imp.uid) }
         }
     }

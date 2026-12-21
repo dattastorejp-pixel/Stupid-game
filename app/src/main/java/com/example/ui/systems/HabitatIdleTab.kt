@@ -24,6 +24,7 @@ import com.example.ui.components.CyberButton
 import com.example.ui.components.KeyValRow
 import com.example.ui.components.MiniNote
 import com.example.ui.components.SectionHeader
+import com.example.ui.theme.BoneWhite
 import com.example.ui.theme.BorderBlue
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.VoidBlack
@@ -52,7 +53,7 @@ fun HabitatTabContent(vm: GameViewModel, refreshVersion: Long) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("${b.name} Lv$lv", color = Color(0xFFCCFFEE), fontSize = 11.sp)
+            Text("${b.name} Lv$lv", color = BoneWhite, fontSize = 11.sp)
             CyberButton("UPGRADE") { vm.upgradeBuilding(b.id) }
         }
         MiniNote("${b.desc} — cost ×${lv + 1}")

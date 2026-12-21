@@ -1,10 +1,10 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,27 +18,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.model.DRAWER_TABS
 import com.example.systems.MetaSystem
 import com.example.ui.components.ButtonTone
 import com.example.ui.components.CyberButton
 import com.example.ui.components.MiniNote
+import com.example.ui.components.VoidPanelCard
 import com.example.ui.systems.CodexTabContent
 import com.example.ui.systems.HabitatTabContent
 import com.example.ui.systems.HeroTabContent
@@ -46,24 +48,19 @@ import com.example.ui.systems.NeuralTabContent
 import com.example.ui.systems.PrestigeTabContent
 import com.example.ui.systems.SquadTabContent
 import com.example.ui.systems.WorldTabContent
-import com.example.ui.theme.BorderBlue
-import com.example.ui.theme.BorderBright
-import com.example.ui.theme.DeepSpace
-import com.example.ui.theme.ElectricCyan
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonGreen
-import com.example.ui.theme.PanelBg
-import com.example.ui.theme.SoftCyan
-import com.example.ui.theme.TabActiveBg
-import com.example.ui.theme.TabBg
-import com.example.ui.theme.VoidBlack
+import com.example.ui.theme.AbyssalBlack
+import com.example.ui.theme.AcidLime
+import com.example.ui.theme.AshSlate
+import com.example.ui.theme.BoneWhite
+import com.example.ui.theme.BrightViolet
+import com.example.ui.theme.MutedAsh
+import com.example.ui.theme.ObsidianPanel
 import com.example.viewmodel.GameViewModel
 
 @Composable
 fun MetaProgressionScreen(vm: GameViewModel) {
     val activeTab by vm.activeTab.collectAsStateWithLifecycle()
     val uiVer by vm.uiVersion.collectAsStateWithLifecycle()
-
     val state = remember(uiVer) { vm.state }
 
     val metaTabs = DRAWER_TABS.filter { it.id != "bridge" }
@@ -74,176 +71,193 @@ fun MetaProgressionScreen(vm: GameViewModel) {
         if (isHub) vm.returnToMainMenu() else vm.selectTab("meta_home")
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(DeepSpace, VoidBlack)))
-            .statusBarsPadding()
-            .navigationBarsPadding()
+            .background(AbyssalBlack)
     ) {
-        // Top Header Bar
-        Row(
+        Image(
+            painter = painterResource(R.drawable.bg_biovoid),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(PanelBg)
-                .border(1.dp, BorderBlue)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .background(Color(0x9909090B))
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
         ) {
-            CyberButton(
-                text = if (isHub) "◂ MENU" else "◂ HUB",
-                modifier = Modifier.testTag("meta_back_button")
-            ) {
-                if (isHub) vm.returnToMainMenu() else vm.selectTab("meta_home")
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "META PROGRESSION",
-                    color = NeonCyan,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
-                Text(
-                    text = "LV ${state.hero.level} · ${state.progression.prestige.essence} ESS · ${state.progression.researchPoints} RP",
-                    color = NeonGreen,
-                    fontSize = 10.sp
-                )
-            }
-
-            CyberButton(
-                text = "▶ START",
-                tone = ButtonTone.GREEN,
-                modifier = Modifier.testTag("meta_start_button")
-            ) { vm.menuStartGame() }
-        }
-
-        if (isHub) {
-            Column(
+            Row(
                 modifier = Modifier
-                    .weight(1f)
                     .fillMaxWidth()
-                    .widthIn(max = 720.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .background(ObsidianPanel.copy(alpha = 0.92f))
+                    .border(1.dp, AshSlate)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "META SYSTEMS",
-                    color = NeonCyan,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp
-                )
-                Text(
-                    text = "Choose a system to inspect and upgrade.",
-                    color = SoftCyan,
-                    fontSize = 11.sp
-                )
-                for (menuRow in metaTabs.chunked(2)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        for (tab in menuRow) {
-                            val unlocked = MetaSystem.isUnlocked(state, tab.unlockKey)
-                            val title = when (tab.id) {
-                                "hero" -> "HERO / TREE"
-                                "neural" -> "NEURAL / 5×5"
-                                "squad" -> "SQUAD / DRONE"
-                                "world" -> "WORLD / NEMESIS"
-                                "habitat" -> "HABITAT"
-                                "codex" -> "CODEX / CHRONICLE"
-                                "prestige" -> "PRESTIGE"
-                                else -> tab.label.uppercase()
-                            }
-                            val description = when (tab.id) {
-                                "hero" -> "Attributes, passive tree and hero builds"
-                                "neural" -> "Neural grid, sockets and implants"
-                                "squad" -> "Companions, drones and formations"
-                                "world" -> "Sectors, Nemeses and factions"
-                                "habitat" -> "Buildings, workers and idle economy"
-                                "codex" -> "Research, discoveries and chronicle"
-                                "prestige" -> "Prestige layers and simulation variants"
-                                else -> tab.label
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(124.dp)
-                                    .background(PanelBg, RoundedCornerShape(6.dp))
-                                    .border(1.dp, if (unlocked) BorderBright else BorderBlue, RoundedCornerShape(6.dp))
-                                    .then(
-                                        if (unlocked) Modifier.clickable { vm.selectTab(tab.id) }
-                                        else Modifier
-                                    )
-                                    .padding(horizontal = 12.dp, vertical = 12.dp)
-                                    .testTag("meta_menu_${tab.id}"),
-                                verticalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(
-                                        text = title,
-                                        color = if (unlocked) NeonCyan else SoftCyan,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = description,
-                                        color = SoftCyan,
-                                        fontSize = 10.sp
-                                    )
+                CyberButton(
+                    text = if (isHub) "◂ MENU" else "◂ HUB",
+                    modifier = Modifier.testTag("meta_back_button")
+                ) {
+                    if (isHub) vm.returnToMainMenu() else vm.selectTab("meta_home")
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "META PROGRESSION",
+                        color = BoneWhite,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Text(
+                        text = "LV ${state.hero.level} · ${state.progression.prestige.essence} ESS · ${state.progression.researchPoints} RP",
+                        color = AcidLime,
+                        fontSize = 10.sp
+                    )
+                }
+
+                CyberButton(
+                    text = "▶ START",
+                    tone = ButtonTone.GREEN,
+                    modifier = Modifier.testTag("meta_start_button")
+                ) { vm.menuStartGame() }
+            }
+
+            if (isHub) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .widthIn(max = 720.dp)
+                        .align(Alignment.CenterHorizontally)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "META SYSTEMS",
+                        color = BrightViolet,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp
+                    )
+                    Text(
+                        text = "Choose a corrupted subsystem to inspect and upgrade.",
+                        color = MutedAsh,
+                        fontSize = 11.sp
+                    )
+                    for (menuRow in metaTabs.chunked(2)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            for (tab in menuRow) {
+                                val unlocked = MetaSystem.isUnlocked(state, tab.unlockKey)
+                                val title = when (tab.id) {
+                                    "hero" -> "HERO / TREE"
+                                    "neural" -> "NEURAL / 5×5"
+                                    "squad" -> "SQUAD / DRONE"
+                                    "world" -> "WORLD / NEMESIS"
+                                    "habitat" -> "HABITAT"
+                                    "codex" -> "CODEX / CHRONICLE"
+                                    "prestige" -> "PRESTIGE"
+                                    else -> tab.label.uppercase()
                                 }
-                                Text(
-                                    text = if (unlocked) "OPEN  ›" else "LOCKED",
-                                    color = if (unlocked) NeonGreen else Color(0xFF7790A5),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                val description = when (tab.id) {
+                                    "hero" -> "Attributes, passive tree and hero builds"
+                                    "neural" -> "Neural grid, sockets and implants"
+                                    "squad" -> "Companions, drones and formations"
+                                    "world" -> "Sectors, Nemeses and factions"
+                                    "habitat" -> "Buildings, workers and idle economy"
+                                    "codex" -> "Research, discoveries and chronicle"
+                                    "prestige" -> "Prestige layers and simulation variants"
+                                    else -> tab.label
+                                }
+                                VoidPanelCard(
+                                    capDp = 24.dp,
+                                    contentPadding = 14.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(132.dp)
+                                        .alpha(if (unlocked) 1f else 0.55f)
+                                        .then(
+                                            if (unlocked) Modifier.clickable { vm.selectTab(tab.id) }
+                                            else Modifier
+                                        )
+                                        .testTag("meta_menu_${tab.id}")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize(),
+                                        verticalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(
+                                                text = title,
+                                                color = if (unlocked) BoneWhite else MutedAsh,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = description,
+                                                color = MutedAsh,
+                                                fontSize = 10.sp,
+                                                lineHeight = 13.sp
+                                            )
+                                        }
+                                        Text(
+                                            text = if (unlocked) "OPEN  ›" else "LOCKED",
+                                            color = if (unlocked) AcidLime else MutedAsh,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                            if (menuRow.size == 1) {
+                                Spacer(Modifier.weight(1f))
                             }
                         }
-                        if (menuRow.size == 1) {
-                            Spacer(Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+            } else {
+                val tabDef = metaTabs.find { it.id == currentTab }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .widthIn(max = 720.dp)
+                        .align(Alignment.CenterHorizontally)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (tabDef == null || !MetaSystem.isUnlocked(state, tabDef.unlockKey)) {
+                        VoidPanelCard(modifier = Modifier.fillMaxWidth()) {
+                            MiniNote("LOCKED — toggle GODMODE or progress to unlock.")
+                        }
+                    } else {
+                        when (currentTab) {
+                            "hero" -> HeroTabContent(vm, uiVer)
+                            "neural" -> NeuralTabContent(vm, uiVer)
+                            "squad" -> SquadTabContent(vm, uiVer)
+                            "world" -> WorldTabContent(vm, uiVer)
+                            "habitat" -> HabitatTabContent(vm, uiVer)
+                            "prestige" -> PrestigeTabContent(vm, uiVer)
+                            "codex" -> CodexTabContent(vm, uiVer)
                         }
                     }
+                    Spacer(Modifier.height(20.dp))
                 }
-                Spacer(Modifier.height(20.dp))
-            }
-        } else {
-            val tabDef = metaTabs.find { it.id == currentTab }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .widthIn(max = 720.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (tabDef == null || !MetaSystem.isUnlocked(state, tabDef.unlockKey)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(PanelBg, RoundedCornerShape(4.dp))
-                            .border(1.dp, BorderBright, RoundedCornerShape(4.dp))
-                            .padding(16.dp)
-                    ) {
-                        MiniNote("LOCKED — toggle GODMODE or progress to unlock.")
-                    }
-                } else {
-                    when (currentTab) {
-                        "hero" -> HeroTabContent(vm, uiVer)
-                        "neural" -> NeuralTabContent(vm, uiVer)
-                        "squad" -> SquadTabContent(vm, uiVer)
-                        "world" -> WorldTabContent(vm, uiVer)
-                        "habitat" -> HabitatTabContent(vm, uiVer)
-                        "prestige" -> PrestigeTabContent(vm, uiVer)
-                        "codex" -> CodexTabContent(vm, uiVer)
-                    }
-                }
-                Spacer(Modifier.height(20.dp))
             }
         }
     }

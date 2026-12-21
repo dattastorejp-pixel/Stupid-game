@@ -19,6 +19,7 @@ import com.example.ui.components.CyberButton
 import com.example.ui.components.KeyValRow
 import com.example.ui.components.MiniNote
 import com.example.ui.components.SectionHeader
+import com.example.ui.theme.BoneWhite
 import com.example.viewmodel.GameViewModel
 import kotlin.math.roundToInt
 
@@ -56,7 +57,7 @@ fun SquadTabContent(vm: GameViewModel, refreshVersion: Long) {
         ) {
             Text(
                 "${c.name} Lv${c.level} · ${c.role} · bond ${c.bond.roundToInt()}",
-                color = Color(0xFFCCFFEE),
+                color = BoneWhite,
                 fontSize = 10.sp,
                 modifier = Modifier.weight(1f)
             )

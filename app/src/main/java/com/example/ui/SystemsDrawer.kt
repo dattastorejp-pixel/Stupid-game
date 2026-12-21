@@ -145,7 +145,7 @@ fun SystemsDrawerOverlay(vm: GameViewModel) {
                         ) {
                             Text(
                                 text = tab.label,
-                                color = if (selected) Color(0xFFBBDDFF) else SoftCyan,
+                                color = if (selected) NeonCyan else SoftCyan,
                                 fontSize = 10.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                             )

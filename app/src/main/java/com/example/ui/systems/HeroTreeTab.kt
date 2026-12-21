@@ -1,6 +1,7 @@
 package com.example.ui.systems
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,9 +28,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.GEM_LIBRARY
 import com.example.model.STAT_NAMES
 import com.example.model.SUPPORT_LIBRARY
@@ -40,12 +45,18 @@ import com.example.ui.components.CyberButton
 import com.example.ui.components.KeyValRow
 import com.example.ui.components.MiniNote
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.VoidPanelCard
+import com.example.ui.theme.AcidLime
+import com.example.ui.theme.AshSlate
+import com.example.ui.theme.BoneWhite
 import com.example.ui.theme.BorderBlue
+import com.example.ui.theme.BrightSlate
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.PanelBg
 import com.example.ui.theme.SoftCyan
+import com.example.ui.theme.SpectralViolet
 import com.example.ui.theme.VoidBlack
 import com.example.viewmodel.GameViewModel
 import kotlin.math.floor
@@ -59,7 +70,18 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
     val st = BuildSystem.computeStats(s)
     val resources = s.idle.resources
 
-    SectionHeader("Hero Core")
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.ic_core_overclock),
+            contentDescription = "Hero Core",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(32.dp)
+        )
+        SectionHeader("Hero Core")
+    }
     KeyValRow("Hero Level", "${s.hero.level} · ${floor(s.hero.xp).toInt()}/${s.hero.xpNext.toInt()} XP")
     KeyValRow("Job Level", "${s.hero.jobLevel} · ${floor(s.hero.jobXp).toInt()}/${s.hero.jobXpNext.toInt()} XP")
     KeyValRow("Passive Points", s.hero.passivePoints.toString())
@@ -111,20 +133,34 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
     Text("Job Points upgrade weapons. Each upgrade increases that weapon's base damage by 15%.", color = SoftCyan, fontSize = 10.sp)
     s.hero.weapons.forEachIndexed { i, w ->
         val arch = WEAPON_ARCHETYPES.find { it.id == w.arch }
-        Column(
+        VoidPanelCard(
+            capDp = 22.dp,
+            contentPadding = 10.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .background(PanelBg, RoundedCornerShape(4.dp))
-                .border(1.dp, if (i == s.hero.activeWeapon) ElectricCyan else BorderBlue, RoundedCornerShape(4.dp))
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .then(
+                    if (i == s.hero.activeWeapon) Modifier.border(1.dp, AcidLime, RoundedCornerShape(4.dp))
+                    else Modifier
+                )
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("${i + 1}. ${w.name} · Lv${w.level}", color = Color(0xFFCCFFEE), fontSize = 11.sp)
+                Row(
+                    modifier = Modifier.weight(1f).padding(end = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(id = weaponIconRes(w.arch)),
+                        contentDescription = w.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(44.dp)
+                    )
+                    Text("${i + 1}. ${w.name} · Lv${w.level}", color = BoneWhite, fontSize = 11.sp)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     CyberButton(
                         text = if (i == s.hero.activeWeapon) "ACTIVE" else "EQUIP",
@@ -170,19 +206,29 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
     MiniNote("Craft a gem for 30 RAW. Job Points level gems; 1 Essence awakens a level 10 gem.")
     if (s.hero.gems.isEmpty()) MiniNote("No skill gems equipped. Craft one below.")
     for (g in s.hero.gems) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(PanelBg, RoundedCornerShape(4.dp))
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+        VoidPanelCard(
+            capDp = 22.dp,
+            contentPadding = 10.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("${g.name} Lv${g.level}${if (g.awakened) " ★" else ""} [${g.elem}]", color = Color(0xFFCCFFEE), fontSize = 11.sp)
+                Row(
+                    modifier = Modifier.weight(1f).padding(end = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(id = gemIconRes(g.id)),
+                        contentDescription = g.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(38.dp)
+                    )
+                    Text("${g.name} Lv${g.level}${if (g.awakened) " ★" else ""} [${g.elem}]", color = BoneWhite, fontSize = 11.sp)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (g.level < 20 && s.hero.jobPoints > 0) {
                         CyberButton("LV+ · 1 JP") { vm.levelGem(g.uid) }
@@ -211,9 +257,20 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
         }
     }
     if (s.hero.gems.size < 6 && resources.raw >= 30.0) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (g in GEM_LIBRARY) {
-                CyberButton("+ ${g.name} · 30R") { vm.addGem(g.id) }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = gemIconRes(g.id)),
+                        contentDescription = g.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(30.dp)
+                    )
+                    CyberButton("+ ${g.name} · 30R") { vm.addGem(g.id) }
+                }
             }
         }
     } else {
@@ -223,7 +280,18 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
     SectionHeader("Support Gems · 3 links per skill")
     MiniNote("Each support costs 15 RAW. A support can only be linked once to the same skill.")
     for (g in s.hero.gems) {
-        Text("${g.name} · ${g.supports.size}/3 links", color = NeonCyan, fontSize = 11.sp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Image(
+                painter = painterResource(id = gemIconRes(g.id)),
+                contentDescription = g.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(22.dp)
+            )
+            Text("${g.name} · ${g.supports.size}/3 links", color = NeonCyan, fontSize = 11.sp)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (sup in SUPPORT_LIBRARY) {
                 if (g.supports.none { it.id == sup.id } && g.supports.size < 3 && resources.raw >= 15.0) {
@@ -232,6 +300,25 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
             }
         }
     }
+}
+
+private fun weaponIconRes(arch: String): Int = when (arch) {
+    "rifle" -> R.drawable.ic_weapon_rifle
+    "shotgun" -> R.drawable.ic_weapon_shotgun
+    "beam" -> R.drawable.ic_weapon_beam
+    "arc" -> R.drawable.ic_weapon_arc
+    "plasma" -> R.drawable.ic_weapon_plasma
+    else -> R.drawable.ic_core_overclock
+}
+
+private fun gemIconRes(gemId: String): Int = when (gemId) {
+    "fireball" -> R.drawable.ic_gem_fireball
+    "frostbolt" -> R.drawable.ic_gem_frostbolt
+    "shock" -> R.drawable.ic_gem_shock
+    "void" -> R.drawable.ic_gem_void
+    "true" -> R.drawable.ic_gem_true
+    "phys" -> R.drawable.ic_gem_phys
+    else -> R.drawable.ic_core_overclock
 }
 
 @Composable
@@ -301,10 +388,10 @@ private fun PassiveTreeCanvas(vm: GameViewModel, refreshVersion: Long) {
                 val isAllocated = node.id in allocated
                 val isSelected = node.id == selectedId
                 val fill = when {
-                    isAllocated -> ElectricCyan
-                    node.type == "keystone" -> Color(0xFFAA8844)
-                    node.type == "cluster" -> Color(0xFF2A6A8A)
-                    else -> Color(0xFF1A2A3A)
+                    isAllocated -> AcidLime
+                    node.type == "keystone" -> SpectralViolet
+                    node.type == "cluster" -> BrightSlate
+                    else -> AshSlate
                 }
                 val baseRadius = when (node.type) {
                     "start" -> 11f
@@ -318,7 +405,7 @@ private fun PassiveTreeCanvas(vm: GameViewModel, refreshVersion: Long) {
                 )
                 drawCircle(fill, radius = baseRadius * zoom, center = center)
                 drawCircle(
-                    color = if (isSelected) Color.White else if (isAllocated) NeonCyan else Color(0xFF2A4A6A),
+                    color = if (isSelected) BoneWhite else if (isAllocated) AcidLime else BrightSlate,
                     radius = (baseRadius + if (isSelected) 4f else 1.5f) * zoom,
                     center = center,
                     style = Stroke(width = (if (isSelected) 2.5f else 1.2f) * zoom.coerceAtLeast(0.8f))

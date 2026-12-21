@@ -25,6 +25,7 @@ import com.example.ui.components.KeyValRow
 import com.example.ui.components.MiniNote
 import com.example.ui.components.PillBadge
 import com.example.ui.components.SectionHeader
+import com.example.ui.theme.BoneWhite
 import com.example.viewmodel.GameViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -59,7 +60,7 @@ fun CodexTabContent(vm: GameViewModel, refreshVersion: Long) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("${r.name} Lv$lv/${r.maxLevel}", color = Color(0xFFCCFFEE), fontSize = 11.sp)
+            Text("${r.name} Lv$lv/${r.maxLevel}", color = BoneWhite, fontSize = 11.sp)
             CyberButton("RESEARCH (${r.cost})", enabled = canBuy) { vm.unlockResearch(r.id) }
         }
         MiniNote(r.desc)
