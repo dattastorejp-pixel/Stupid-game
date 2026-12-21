@@ -68,7 +68,9 @@ class CoreSystemsTest {
         assertTrue(stats.rateMult > 1.0)
         assertTrue(stats.multishot > 0)
         assertTrue(stats.pierce > 0)
-        assertTrue((stats.elemMult["fire"] ?: 1.0) > 1.0)\n        assertTrue((stats.elemMult["ice"] ?: 1.0) > 1.0)\n        assertTrue((stats.elemMult["lightning"] ?: 1.0) > 1.0)
+        assertTrue((stats.elemMult["fire"] ?: 1.0) > 1.0)
+        assertTrue((stats.elemMult["ice"] ?: 1.0) > 1.0)
+        assertTrue((stats.elemMult["lightning"] ?: 1.0) > 1.0)
         assertTrue(stats.chain > 0)
         assertTrue(stats.bounce > 0)
     }
