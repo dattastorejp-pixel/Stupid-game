@@ -591,6 +591,7 @@ object BridgeSystem {
                     p.colorHex = e.colorHex
                     p.aoe = 0.0
                     p.hitSet.clear()
+                    p.sourceEnemy = e
                 }
             }
             if (e.isBoss && e.phase == 1 && e.hp < e.maxHp * 0.5) {
