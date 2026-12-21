@@ -523,9 +523,8 @@ object BridgeSystem {
                 pools.enemies.release(e)
                 continue
             }
-            if (e.freeze > 0.0) {
-                e.freeze -= dt
-            } else {
+            val incapacitated = e.freeze > 0.0 || e.stun > 0.0
+            if (!incapacitated) {
                 e.y += e.speed * dt * (if (e.isBoss) 0.5 else 1.0)
             }
             e.stateTimer -= dt
@@ -541,7 +540,7 @@ object BridgeSystem {
             }
             e.x = clamp(e.x, 40.0, LOGICAL_W - 40.0)
             e.fireCd -= dt
-            if (e.fireCd <= 0.0 && e.y > 40.0 && e.y < 500.0) {
+            if (!incapacitated && e.fireCd <= 0.0 && e.y > 40.0 && e.y < 500.0) {
                 e.fireCd = (if (e.isBoss) 0.7 else 1.6) + Random.nextDouble() * 1.5
                 val p = pools.projectiles.acquire()
                 if (p != null) {
