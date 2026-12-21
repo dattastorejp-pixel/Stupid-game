@@ -353,18 +353,25 @@ object BridgeSystem {
         run.statTimer += dt
         if (run.statTimer > 0.3) {
             run.statTimer = 0.0
-            val recomputed = BuildSystem.computeStats(state)
-            if (run.adBuffActive) {
-                recomputed.dmgMult *= 3.0
-                recomputed.rateMult *= 2.0
+            val previousMaxHp = run.maxHp
+            val healthRatio = if (previousMaxHp > 0.0) {
+                (run.hp / previousMaxHp).coerceIn(0.0, 1.0)
+            } else {
+                1.0
             }
-            for (m in run.modifiers) m.apply(run)
+            val recomputed = BuildSystem.computeStats(state)
             val patron = state.hero.patronElem
             if (patron != null) {
                 recomputed.elemMult[patron] = (recomputed.elemMult[patron] ?: 1.0) + 0.3
             }
+            for (modifier in run.modifiers) modifier.apply(recomputed, run)
+            if (run.adBuffActive) {
+                recomputed.dmgMult *= 3.0
+                recomputed.rateMult *= 2.0
+            }
             run.stats = recomputed
             run.maxHp = recomputed.maxHp
+            run.hp = (healthRatio * run.maxHp).coerceIn(0.0, run.maxHp)
         }
 
         run.t += dt
