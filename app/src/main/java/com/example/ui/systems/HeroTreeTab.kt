@@ -250,10 +250,10 @@ private fun PassiveTreeCanvas(vm: GameViewModel) {
                             .map { node ->
                                 val x = node.x.toFloat() * sx * zoom + pan.x
                                 val y = node.y.toFloat() * sy * zoom + pan.y
-                                node to hypot(x - offset.x, y - offset.y)
+                                node to hypot((x - offset.x).toDouble(), (y - offset.y).toDouble())
                             }
                             .minByOrNull { it.second }
-                        if (nearest != null && nearest.second <= 24f) {
+                        if (nearest != null && nearest.second <= 24.0) {
                             selectedId = nearest.first.id
                         }
                     }
