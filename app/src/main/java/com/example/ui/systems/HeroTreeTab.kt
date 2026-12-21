@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -40,7 +39,6 @@ import com.example.ui.components.ButtonTone
 import com.example.ui.components.CyberButton
 import com.example.ui.components.KeyValRow
 import com.example.ui.components.MiniNote
-import com.example.ui.components.PillBadge
 import com.example.ui.components.SectionHeader
 import com.example.ui.theme.BorderBlue
 import com.example.ui.theme.ElectricCyan
@@ -69,6 +67,8 @@ fun HeroTabContent(vm: GameViewModel) {
     KeyValRow("Job Points", s.hero.jobPoints.toString())
     KeyValRow("Max HP", st.maxHp.roundToInt().toString())
     KeyValRow("Damage / Fire Rate", "×${String.format("%.2f", st.dmgMult)} / ×${String.format("%.2f", st.rateMult)}")
+    KeyValRow("Heat / Movement", "×${String.format("%.2f", st.heatMult)} / ×${String.format("%.2f", st.moveMult)}")
+    KeyValRow("XP / Luck", "×${String.format("%.2f", st.xpMult)} / ×${String.format("%.2f", st.luckMult)}")
     KeyValRow("Crit / Dodge", "${String.format("%.1f", st.crit * 100)}% / ${String.format("%.1f", st.dodge * 100)}%")
     KeyValRow("Armor / Evasion / Ward", "${st.armor.roundToInt()} / ${st.evasion.roundToInt()} / ${st.ward.roundToInt()}")
     KeyValRow("Crafting Stock", "${resources.raw.roundToInt()} RAW")
@@ -91,7 +91,11 @@ fun HeroTabContent(vm: GameViewModel) {
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text("$stat  $value", color = NeonCyan, fontSize = 11.sp)
-                CyberButton("+1", tone = ButtonTone.GREEN) { vm.allocateHeroStat(stat) }
+                if (s.hero.attributePoints > 0 && value < 100) {
+                    CyberButton("+1", tone = ButtonTone.GREEN) { vm.allocateHeroStat(stat) }
+                } else {
+                    MiniNote(if (value >= 100) "MAX" else "NO POINTS")
+                }
             }
         }
     }
@@ -123,7 +127,11 @@ fun HeroTabContent(vm: GameViewModel) {
                         tone = if (i == s.hero.activeWeapon) ButtonTone.GREEN else ButtonTone.DEFAULT
                     ) { vm.selectWeapon(i) }
                     val upgradeCost = ((w.level + 2) / 3).coerceAtLeast(1)
-                    CyberButton("UP · ${upgradeCost} JP", tone = ButtonTone.GOLD) { vm.upgradeHeroWeapon(i) }
+                    if (w.level < 30 && s.hero.jobPoints >= upgradeCost) {
+                        CyberButton("UP · ${upgradeCost} JP", tone = ButtonTone.GOLD) { vm.upgradeHeroWeapon(i) }
+                    } else {
+                        MiniNote(if (w.level >= 30) "MAX" else "NEED ${upgradeCost} JP")
+                    }
                 }
             }
             if (arch != null) {
@@ -150,18 +158,30 @@ fun HeroTabContent(vm: GameViewModel) {
             ) {
                 Text("${g.name} Lv${g.level}${if (g.awakened) " ★" else ""} [${g.elem}]", color = Color(0xFFCCFFEE), fontSize = 11.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    CyberButton("LV+ · 1 JP") { vm.levelGem(g.uid) }
-                    CyberButton("AWAKEN · 1E", tone = ButtonTone.GOLD) { vm.awakenGem(g.uid) }
+                    if (g.level < 20 && s.hero.jobPoints > 0) {
+                        CyberButton("LV+ · 1 JP") { vm.levelGem(g.uid) }
+                    } else {
+                        MiniNote(if (g.level >= 20) "MAX" else "NEED 1 JP")
+                    }
+                    if (!g.awakened && g.level >= 10 && s.progression.prestige.essence > 0) {
+                        CyberButton("AWAKEN · 1E", tone = ButtonTone.GOLD) { vm.awakenGem(g.uid) }
+                    } else {
+                        MiniNote(if (g.awakened) "AWAKENED" else "LV10 + 1E")
+                    }
                 }
             }
             MiniNote("Damage ×${String.format("%.2f", g.dmgMult)} · rate +${String.format("%.2f", g.rateMult)}")
             for (sup in g.supports) MiniNote("LINKED: ${sup.name}")
         }
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (g in GEM_LIBRARY) {
-            CyberButton("+ ${g.name} · 30R") { vm.addGem(g.id) }
+    if (s.hero.gems.size < 6 && resources.raw >= 30.0) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (g in GEM_LIBRARY) {
+                CyberButton("+ ${g.name} · 30R") { vm.addGem(g.id) }
+            }
         }
+    } else {
+        MiniNote(if (s.hero.gems.size >= 6) "All 6 skill gem slots are occupied." else "Need 30 RAW to craft a skill gem.")
     }
 
     SectionHeader("Support Gems · 3 links per skill")
@@ -170,7 +190,7 @@ fun HeroTabContent(vm: GameViewModel) {
         Text("${g.name} · ${g.supports.size}/3 links", color = NeonCyan, fontSize = 11.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (sup in SUPPORT_LIBRARY) {
-                if (g.supports.none { it.id == sup.id } && g.supports.size < 3) {
+                if (g.supports.none { it.id == sup.id } && g.supports.size < 3 && resources.raw >= 15.0) {
                     CyberButton("${sup.name} · 15R") { vm.addSupport(g.uid, sup.id) }
                 }
             }
