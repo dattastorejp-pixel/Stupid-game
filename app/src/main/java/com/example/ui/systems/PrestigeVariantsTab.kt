@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -19,7 +20,7 @@ import com.example.viewmodel.GameViewModel
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PrestigeTabContent(vm: GameViewModel, refreshVersion: Long) {
-    val s = vm.state
+    val s = remember(refreshVersion) { vm.state }
     val p = s.progression.prestige
 
     SectionHeader("4-Layer Prestige Hierarchy")

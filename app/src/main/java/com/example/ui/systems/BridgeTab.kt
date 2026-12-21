@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -22,8 +23,8 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun BridgeTabContent(vm: GameViewModel) {
-    val s = vm.state
+fun BridgeTabContent(vm: GameViewModel, refreshVersion: Long = 0L) {
+    val s = remember(refreshVersion) { vm.state }
     val run = s.run
 
     SectionHeader("Run Control")

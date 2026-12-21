@@ -179,9 +179,7 @@ fun GameModals(vm: GameViewModel) {
                 ActiveModal.Settings -> {
                     val audioOn by vm.audioEnabled.collectAsStateWithLifecycle()
                     val uiVer by vm.uiVersion.collectAsStateWithLifecycle()
-                    @Suppress("UNUSED_VARIABLE")
-                    val v = uiVer
-                    val s = vm.state
+                    val s = remember(uiVer) { vm.state }
 
                     Text("SETTINGS", color = NeonCyan, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     KeyValRow("Synth Audio", if (audioOn) "ON" else "OFF")

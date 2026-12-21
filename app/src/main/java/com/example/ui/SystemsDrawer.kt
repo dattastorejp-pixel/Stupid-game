@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -81,9 +82,7 @@ fun SystemsDrawerOverlay(vm: GameViewModel) {
             exit = slideOutHorizontally(targetOffsetX = { it }),
             modifier = Modifier.align(Alignment.CenterEnd)
         ) {
-            @Suppress("UNUSED_VARIABLE")
-            val v = uiVer
-            val state = vm.state
+            val state = remember(uiVer) { vm.state }
 
             Column(
                 modifier = Modifier
@@ -168,14 +167,14 @@ fun SystemsDrawerOverlay(vm: GameViewModel) {
                         MiniNote("LOCKED — toggle GODMODE or progress to unlock.")
                     } else {
                         when (activeTab) {
-                            "bridge" -> BridgeTabContent(vm)
-                            "hero" -> HeroTabContent(vm)
-                            "neural" -> NeuralTabContent(vm)
-                            "squad" -> SquadTabContent(vm)
-                            "world" -> WorldTabContent(vm)
-                            "habitat" -> HabitatTabContent(vm)
-                            "prestige" -> PrestigeTabContent(vm)
-                            "codex" -> CodexTabContent(vm)
+                            "bridge" -> BridgeTabContent(vm, uiVer)
+                            "hero" -> HeroTabContent(vm, uiVer)
+                            "neural" -> NeuralTabContent(vm, uiVer)
+                            "squad" -> SquadTabContent(vm, uiVer)
+                            "world" -> WorldTabContent(vm, uiVer)
+                            "habitat" -> HabitatTabContent(vm, uiVer)
+                            "prestige" -> PrestigeTabContent(vm, uiVer)
+                            "codex" -> CodexTabContent(vm, uiVer)
                         }
                     }
                     Spacer(Modifier.height(16.dp))

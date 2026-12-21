@@ -55,7 +55,7 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
-    val s = vm.state
+    val s = remember(refreshVersion) { vm.state }
     val st = BuildSystem.computeStats(s)
     val resources = s.idle.resources
 
@@ -105,7 +105,7 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
 
     SectionHeader("Combat Passive Tree · ${s.hero.passives.size}/${PASSIVE_TREE.nodes.size - 1} allocated")
     Text("Build direct combat power: attack, defense, attack speed, multishot, pierce, fire, ice, lightning, chain and bounce. Attributes remain in Attribute Allocation above.", color = SoftCyan, fontSize = 10.sp)
-    PassiveTreeCanvas(vm)
+    PassiveTreeCanvas(vm, refreshVersion)
 
     SectionHeader("Weapon Loadout · 5 slots")
     Text("Job Points upgrade weapons. Each upgrade increases that weapon's base damage by 15%.", color = SoftCyan, fontSize = 10.sp)
@@ -235,8 +235,8 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
 }
 
 @Composable
-private fun PassiveTreeCanvas(vm: GameViewModel) {
-    val s = vm.state
+private fun PassiveTreeCanvas(vm: GameViewModel, refreshVersion: Long) {
+    val s = remember(refreshVersion) { vm.state }
     val allocated = s.hero.passives.toHashSet().apply { add("start") }
     var selectedId by remember { mutableStateOf("start") }
     var zoom by remember { mutableStateOf(1f) }
@@ -281,6 +281,7 @@ private fun PassiveTreeCanvas(vm: GameViewModel) {
                     }
                 }
         ) {
+            if (refreshVersion < 0L) return@Canvas
             drawRect(VoidBlack)
             val sx = size.width / 960f
             val sy = size.height / 640f

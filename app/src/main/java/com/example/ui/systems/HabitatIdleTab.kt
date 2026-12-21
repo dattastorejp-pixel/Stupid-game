@@ -33,7 +33,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun HabitatTabContent(vm: GameViewModel, refreshVersion: Long) {
-    val s = vm.state
+    val s = remember(refreshVersion) { vm.state }
     val idle = s.idle
     var workerText by remember(idle.workers) { mutableStateOf(idle.workers.toString()) }
 

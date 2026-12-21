@@ -472,9 +472,7 @@ private fun ArcadeCanvas(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HudBadges(vm: GameViewModel, uiVersion: Long, modifier: Modifier = Modifier) {
-    @Suppress("UNUSED_VARIABLE")
-    val v = uiVersion
-    val s = vm.state
+    val s = remember(uiVersion) { vm.state }
     val run = s.run
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -561,9 +559,7 @@ private fun HudBadge(
 
 @Composable
 private fun TelemetryPanel(vm: GameViewModel, uiVersion: Long) {
-    @Suppress("UNUSED_VARIABLE")
-    val v = uiVersion
-    val s = vm.state
+    val s = remember(uiVersion) { vm.state }
     val p = vm.pools
     val entityCount = p.enemies.activeCount + p.projectiles.activeCount + p.gates.activeCount + p.particles.activeCount
     val pHit = (p.projectiles.hitRate * 100).roundToInt()

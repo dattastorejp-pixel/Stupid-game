@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,7 +40,7 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NeuralTabContent(vm: GameViewModel, refreshVersion: Long) {
-    val s = vm.state
+    val s = remember(refreshVersion) { vm.state }
     val clearMode by vm.clearSocketMode.collectAsStateWithLifecycle()
 
     SectionHeader("Neural Socket Grid (5×5)")

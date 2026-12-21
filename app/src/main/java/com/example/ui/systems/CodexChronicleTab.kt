@@ -33,7 +33,7 @@ import java.util.Locale
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CodexTabContent(vm: GameViewModel, refreshVersion: Long) {
-    val s = vm.state
+    val s = remember(refreshVersion) { vm.state }
     val timeFmt = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
 
     SectionHeader("Progressive Disclosure Master Tree")

@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,9 +68,7 @@ fun MainMenuScreen(
     val renderTick by vm.renderTick.collectAsStateWithLifecycle()
     val uiVer by vm.uiVersion.collectAsStateWithLifecycle()
 
-    @Suppress("UNUSED_VARIABLE")
-    val v = uiVer
-    val s = vm.state
+    val s = remember(uiVer) { vm.state }
 
     Box(
         modifier = Modifier
