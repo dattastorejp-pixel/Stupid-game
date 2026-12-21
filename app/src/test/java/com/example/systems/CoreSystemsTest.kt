@@ -5,6 +5,7 @@ import com.example.engine.EventBus
 import com.example.engine.FxPools
 import com.example.engine.GameEvent
 import com.example.model.GameState
+import com.example.model.GemInstance
 import com.example.model.SocketCell
 import com.example.model.StatDelta
 import com.example.model.StatEffectItem
@@ -100,14 +101,46 @@ class CoreSystemsTest {
     @Test
     fun gemCraftingConsumesRawResourcesAndRespectsSixGemLimit() {
         val state = GameState()
-        state.idle.resources.raw = 60.0
+        state.idle.resources.raw = 180.0
 
-        assertNotNull(BuildSystem.addGem(state, "fireball"))
-        assertEquals(30.0, state.idle.resources.raw, 0.000000001)
-        assertNotNull(BuildSystem.addGem(state, "frostbolt"))
-        assertNull(BuildSystem.addGem(state, "shock"))
-        assertEquals(2, state.hero.gems.size)
+        val gemIds = listOf("fireball", "frostbolt", "shock", "void", "true", "phys")
+        for (gemId in gemIds) assertNotNull(BuildSystem.addGem(state, gemId))
+        assertNull(BuildSystem.addGem(state, "fireball"))
+        assertEquals(6, state.hero.gems.size)
         assertEquals(0.0, state.idle.resources.raw, 0.000000001)
+    }
+
+    @Test
+    fun supportLinksConsumeResourcesAndCannotBeDuplicated() {
+        val state = GameState()
+        state.hero.gems.add(
+            GemInstance(
+                uid = "test-gem",
+                id = "fireball",
+                name = "Fireball",
+                elem = "fire",
+                dmgMult = 0.08,
+                rateMult = 0.0
+            )
+        )
+        state.idle.resources.raw = 30.0
+
+        assertTrue(BuildSystem.addSupport(state, "test-gem", "multishot"))
+        assertFalse(BuildSystem.addSupport(state, "test-gem", "multishot"))
+        assertEquals(15.0, state.idle.resources.raw, 0.000000001)
+        assertTrue(BuildSystem.addSupport(state, "test-gem", "pierce"))
+        assertEquals(0.0, state.idle.resources.raw, 0.000000001)
+    }
+
+    @Test
+    fun agilityImprovesHeroMovementAndEvasion() {
+        val state = GameState()
+        state.hero.attributePoints = 1
+
+        assertTrue(BuildSystem.allocateAttribute(state, "AGI"))
+        val stats = BuildSystem.computeStats(state)
+        assertEquals(1.005, stats.moveMult, 0.000000001)
+        assertEquals(7.2, stats.evasion, 0.000000001)
     }
 
     @Test
