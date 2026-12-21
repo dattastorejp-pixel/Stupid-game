@@ -53,7 +53,7 @@ class CoreSystemsTest {
     @Test
     fun passiveTreeUsesCombatModifiersInsteadOfPrimaryAttributes() {
         val state = GameState()
-        val combatKeys = listOf("ATK", "DEF", "ATKSPD", "MULTISHOT", "PIERCE", "LIGHTNING", "CHAIN", "BOUNCE")
+        val combatKeys = listOf("ATK", "DEF", "ATKSPD", "MULTISHOT", "PIERCE", "FIRE", "ICE", "LIGHTNING", "CHAIN", "BOUNCE")
         val selected = combatKeys.map { key ->
             PASSIVE_TREE.nodes.firstOrNull { key in it.stats }
                 ?: throw AssertionError("Missing passive node for $key")
@@ -68,7 +68,7 @@ class CoreSystemsTest {
         assertTrue(stats.rateMult > 1.0)
         assertTrue(stats.multishot > 0)
         assertTrue(stats.pierce > 0)
-        assertTrue((stats.elemMult["lightning"] ?: 1.0) > 1.0)
+        assertTrue((stats.elemMult["fire"] ?: 1.0) > 1.0)\n        assertTrue((stats.elemMult["ice"] ?: 1.0) > 1.0)\n        assertTrue((stats.elemMult["lightning"] ?: 1.0) > 1.0)
         assertTrue(stats.chain > 0)
         assertTrue(stats.bounce > 0)
     }
