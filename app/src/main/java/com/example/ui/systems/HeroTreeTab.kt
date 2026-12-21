@@ -72,7 +72,8 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
     KeyValRow("Crit / Dodge", "${String.format("%.1f", st.crit * 100)}% / ${String.format("%.1f", st.dodge * 100)}%")
     KeyValRow("Armor / Evasion / Ward", "${st.armor.roundToInt()} / ${st.evasion.roundToInt()} / ${st.ward.roundToInt()}")
     KeyValRow("Projectile Mods", "Multi +${st.multishot} · Pierce +${st.pierce}")
-    KeyValRow("Fire / Ice / Lightning", "×${String.format("%.2f", st.elemMult["fire"] ?: 1.0)} · ×${String.format("%.2f", st.elemMult["ice"] ?: 1.0)} · ×${String.format("%.2f", st.elemMult["lightning"] ?: 1.0)}")\n    KeyValRow("Lightning Chain / Bounce", "+${st.chain} · +${st.bounce}")
+    KeyValRow("Fire / Ice / Lightning", "×${String.format("%.2f", st.elemMult["fire"] ?: 1.0)} · ×${String.format("%.2f", st.elemMult["ice"] ?: 1.0)} · ×${String.format("%.2f", st.elemMult["lightning"] ?: 1.0)}")
+    KeyValRow("Lightning Chain / Bounce", "+${st.chain} · +${st.bounce}")
     KeyValRow("Crafting Stock", "${resources.raw.roundToInt()} RAW")
 
     SectionHeader("Attribute Allocation · 2 points per level")
