@@ -72,7 +72,7 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
     KeyValRow("Crit / Dodge", "${String.format("%.1f", st.crit * 100)}% / ${String.format("%.1f", st.dodge * 100)}%")
     KeyValRow("Armor / Evasion / Ward", "${st.armor.roundToInt()} / ${st.evasion.roundToInt()} / ${st.ward.roundToInt()}")
     KeyValRow("Projectile Mods", "Multi +${st.multishot} · Pierce +${st.pierce}")
-    KeyValRow("Lightning / Chain / Bounce", "×${String.format("%.2f", st.elemMult["lightning"] ?: 1.0)} · +${st.chain} · +${st.bounce}")
+    KeyValRow("Fire / Ice / Lightning", "×${String.format("%.2f", st.elemMult["fire"] ?: 1.0)} · ×${String.format("%.2f", st.elemMult["ice"] ?: 1.0)} · ×${String.format("%.2f", st.elemMult["lightning"] ?: 1.0)}")\n    KeyValRow("Lightning Chain / Bounce", "+${st.chain} · +${st.bounce}")
     KeyValRow("Crafting Stock", "${resources.raw.roundToInt()} RAW")
 
     SectionHeader("Attribute Allocation · 2 points per level")
@@ -103,7 +103,7 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
     }
 
     SectionHeader("Combat Passive Tree · ${s.hero.passives.size}/${PASSIVE_TREE.nodes.size - 1} allocated")
-    Text("Build direct combat power: attack, defense, attack speed, multishot, pierce, lightning, chain and bounce. Attributes remain in Attribute Allocation above.", color = SoftCyan, fontSize = 10.sp)
+    Text("Build direct combat power: attack, defense, attack speed, multishot, pierce, fire, ice, lightning, chain and bounce. Attributes remain in Attribute Allocation above.", color = SoftCyan, fontSize = 10.sp)
     PassiveTreeCanvas(vm)
 
     SectionHeader("Weapon Loadout · 5 slots")
@@ -345,7 +345,7 @@ private fun PassiveTreeCanvas(vm: GameViewModel) {
             Text("${selectedNode.name} · ${selectedNode.type.uppercase()}", color = NeonCyan, fontSize = 12.sp)
             val statText = selectedNode.stats.entries.joinToString(" · ") { (key, value) ->
                 when (key) {
-                    "ATK", "ATKSPD", "LIGHTNING" -> "${key} +${(value * 100).roundToInt()}%"
+                    "ATK", "ATKSPD", "FIRE", "ICE", "LIGHTNING" -> "${key} +${(value * 100).roundToInt()}%"
                     "DEF" -> "DEF +${value.roundToInt()}"
                     "MULTISHOT" -> "MULTISHOT +${value.roundToInt()}"
                     "PIERCE" -> "PIERCE +${value.roundToInt()}"
