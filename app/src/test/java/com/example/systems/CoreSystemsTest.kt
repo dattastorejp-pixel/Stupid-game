@@ -5,8 +5,12 @@ import com.example.engine.EventBus
 import com.example.engine.FxPools
 import com.example.engine.GameEvent
 import com.example.model.GameState
+import com.example.model.WeaponInstance
 import com.example.model.RunState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,6 +29,57 @@ class CoreSystemsTest {
         }
 
         assertEquals(PASSIVE_TREE.nodes.map { it.id }.toSet(), reachable)
+    }
+
+    @Test
+    fun passiveNodesRequirePointsAndAnAllocatedNeighbor() {
+        val state = GameState()
+        val bus = EventBus()
+
+        assertFalse(BuildSystem.canAllocatePassive(state, "c1"))
+        state.hero.passivePoints = 1
+        assertTrue(BuildSystem.canAllocatePassive(state, "c0"))
+        assertTrue(BuildSystem.allocatePassive(state, "c0", bus))
+        assertEquals(0, state.hero.passivePoints)
+        assertFalse(BuildSystem.allocatePassive(state, "c0", bus))
+        assertTrue("c0" in state.hero.passives)
+    }
+
+    @Test
+    fun attributePointsChangeTheActualCombatStats() {
+        val state = GameState()
+        state.hero.attributePoints = 1
+
+        assertTrue(BuildSystem.allocateAttribute(state, "STR"))
+        assertEquals(6, state.hero.stats["STR"])
+        assertEquals(0, state.hero.attributePoints)
+        assertEquals(1.01, BuildSystem.computeStats(state).dmgMult, 0.000000001)
+        assertFalse(BuildSystem.allocateAttribute(state, "STR"))
+    }
+
+    @Test
+    fun jobPointsUpgradeWeaponsWithIncreasingCosts() {
+        val state = GameState()
+        state.hero.weapons.add(WeaponInstance("test-rifle", "rifle", "Pulse Rifle"))
+        state.hero.jobPoints = 1
+
+        assertTrue(BuildSystem.upgradeWeapon(state, 0))
+        assertEquals(2, state.hero.weapons[0].level)
+        assertEquals(0, state.hero.jobPoints)
+        assertFalse(BuildSystem.upgradeWeapon(state, 0))
+    }
+
+    @Test
+    fun gemCraftingConsumesRawResourcesAndRespectsSixGemLimit() {
+        val state = GameState()
+        state.idle.resources.raw = 60.0
+
+        assertNotNull(BuildSystem.addGem(state, "fireball"))
+        assertEquals(30.0, state.idle.resources.raw, 0.000000001)
+        assertNotNull(BuildSystem.addGem(state, "frostbolt"))
+        assertNull(BuildSystem.addGem(state, "shock"))
+        assertEquals(2, state.hero.gems.size)
+        assertEquals(0.0, state.idle.resources.raw, 0.000000001)
     }
 
     @Test
