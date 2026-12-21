@@ -1,0 +1,52 @@
+package com.example.systems
+
+import com.example.engine.Enemy
+import com.example.engine.EventBus
+import com.example.engine.FxPools
+import com.example.engine.GameEvent
+import com.example.model.GameState
+import com.example.model.RunState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CoreSystemsTest {
+    @Test
+    fun everyPassiveTreeNodeIsReachableFromOrigin() {
+        val reachable = mutableSetOf("start")
+        var changed = true
+
+        while (changed) {
+            changed = false
+            for ((a, b) in PASSIVE_TREE.edges) {
+                if (a in reachable && reachable.add(b)) changed = true
+                if (b in reachable && reachable.add(a)) changed = true
+            }
+        }
+
+        assertEquals(PASSIVE_TREE.nodes.map { it.id }.toSet(), reachable)
+    }
+
+    @Test
+    fun enemyKillEmitsExactlyOneKillEvent() {
+        val state = GameState(run = RunState())
+        val enemy = Enemy().apply {
+            active = true
+            dead = false
+            hp = 0.0
+            xp = 1.0
+            type = "swarm"
+        }
+        val bus = EventBus()
+        val events = mutableListOf<GameEvent>()
+        bus.subscribe { events.add(it) }
+
+        CombatSystem.killEnemy(state, enemy, FxPools(), bus)
+
+        val killEvents = events
+            .filterIsInstance<GameEvent.CombatDamage>()
+            .filter { it.killed }
+        assertEquals(1, killEvents.size)
+        assertTrue(enemy.dead)
+    }
+}
