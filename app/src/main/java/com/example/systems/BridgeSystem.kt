@@ -34,9 +34,13 @@ object BridgeSystem {
             stats = stats
         )
         state.run = run
-        if (state.meta.chaosLevel > 0) {
-            MetaSystem.rollChaos(state, state.meta.chaosLevel)
+        val selectedChaosLevel = state.meta.chaosLevel.coerceIn(0, 4)
+        val chaosLevel = if (state.meta.variant == "chaos") {
+            selectedChaosLevel.coerceAtLeast(1)
+        } else {
+            selectedChaosLevel
         }
+        if (chaosLevel > 0) MetaSystem.rollChaos(state, chaosLevel)
         val patron = state.hero.patronElem
         if (patron != null) {
             run.stats.elemMult[patron] = (run.stats.elemMult[patron] ?: 1.0) + 0.3
