@@ -230,6 +230,16 @@ object BuildSystem {
         return true
     }
 
+    fun refundPassiveTree(state: GameState): Boolean {
+        val spent = state.hero.passives.size
+        if (spent <= 0 || state.progression.prestige.essence < 1) return false
+        state.hero.passives.clear()
+        state.hero.passivePoints += spent
+        state.progression.prestige.essence--
+        syncHeroVitals(state)
+        return true
+    }
+
     fun upgradeWeapon(state: GameState, weaponIndex: Int): Boolean {
         val weapon = state.hero.weapons.getOrNull(weaponIndex) ?: return false
         if (!weapon.unlocked || weapon.level >= 30) return false
@@ -247,6 +257,13 @@ object BuildSystem {
         if (state.idle.resources.raw < 20.0) return false
         state.idle.resources.raw -= 20.0
         weapon.mods.add(modId)
+        return true
+    }
+
+    fun removeWeaponMod(state: GameState, weaponIndex: Int, modId: String): Boolean {
+        val weapon = state.hero.weapons.getOrNull(weaponIndex) ?: return false
+        if (!weapon.mods.remove(modId)) return false
+        state.idle.resources.raw += 10.0
         return true
     }
 
@@ -376,6 +393,14 @@ object BuildSystem {
         return g
     }
 
+    fun removeGem(state: GameState, gemUid: String): Boolean {
+        val gem = state.hero.gems.find { it.uid == gemUid } ?: return false
+        state.hero.gems.remove(gem)
+        state.idle.resources.raw += 15.0
+        syncHeroVitals(state)
+        return true
+    }
+
     fun addSupport(state: GameState, gemUid: String, supId: String): Boolean {
         val g = state.hero.gems.find { it.uid == gemUid } ?: return false
         val t = SUPPORT_LIBRARY.find { it.id == supId } ?: return false
@@ -395,6 +420,15 @@ object BuildSystem {
                 addEcho = t.addEcho
             )
         )
+        syncHeroVitals(state)
+        return true
+    }
+
+    fun removeSupport(state: GameState, gemUid: String, supportUid: String): Boolean {
+        val gem = state.hero.gems.find { it.uid == gemUid } ?: return false
+        val support = gem.supports.find { it.uid == supportUid } ?: return false
+        gem.supports.remove(support)
+        state.idle.resources.raw += 7.0
         syncHeroVitals(state)
         return true
     }
