@@ -18,7 +18,7 @@ import com.example.viewmodel.GameViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PrestigeTabContent(vm: GameViewModel) {
+fun PrestigeTabContent(vm: GameViewModel, refreshVersion: Long) {
     val s = vm.state
     val p = s.progression.prestige
 
