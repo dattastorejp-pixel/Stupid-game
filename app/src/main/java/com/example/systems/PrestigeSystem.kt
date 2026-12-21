@@ -42,6 +42,7 @@ object PrestigeSystem {
                 p.essence += 10
                 p.lineage += 2
                 state.world.tier = clamp(state.world.tier + 1, 1, 3)
+                state.world.ecology.collapsed = false
                 lost.add("World tier progress resets partially")
                 kept.add("Rebirth state, hero level")
                 gained.add("+10 essence, +2 lineage, world tier up")
