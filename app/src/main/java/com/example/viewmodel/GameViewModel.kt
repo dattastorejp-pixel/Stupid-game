@@ -189,7 +189,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun menuOpenMetaProgression() {
         _drawerOpen.value = false
         _modal.value = null
-        _activeTab.value = if (MetaSystem.isUnlocked(state, "prestige")) "prestige" else "codex"
+        _activeTab.value = "meta_home"
         _currentScreen.value = AppScreen.META_PROGRESSION
         refreshUi()
     }
