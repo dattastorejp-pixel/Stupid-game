@@ -235,6 +235,16 @@ object BuildSystem {
         return true
     }
 
+    fun addWeaponMod(state: GameState, weaponIndex: Int, modId: String): Boolean {
+        val weapon = state.hero.weapons.getOrNull(weaponIndex) ?: return false
+        if (!weapon.unlocked || weapon.mods.size >= 3 || modId in weapon.mods) return false
+        if (SUPPORT_LIBRARY.none { it.id == modId }) return false
+        if (state.idle.resources.raw < 20.0) return false
+        state.idle.resources.raw -= 20.0
+        weapon.mods.add(modId)
+        return true
+    }
+
     fun computeStats(state: GameState): ComputedStats {
         val h = state.hero
         val s = ComputedStats(
