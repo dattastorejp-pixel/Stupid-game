@@ -490,6 +490,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         val imported = StatePersistence.importState(raw)
+        if (imported?.meta?.variant == "ironman") {
+            _importError.value = "Ironman saves cannot be imported."
+            return
+        }
         if (imported != null) {
             state = imported
             pools.resetRunPools()
