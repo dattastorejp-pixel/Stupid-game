@@ -4,15 +4,22 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,92 +44,133 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.theme.BorderBlue
 import com.example.ui.theme.ElectricCyan
 import com.example.ui.theme.NeonCyan
+import com.example.ui.theme.NeonGreen
+import com.example.ui.theme.PanelBg
+import com.example.ui.theme.SoftCyan
 import com.example.ui.theme.VoidBlack
 import com.example.viewmodel.GameViewModel
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HeroTabContent(vm: GameViewModel) {
     val s = vm.state
     val st = BuildSystem.computeStats(s)
+    val resources = s.idle.resources
 
-    SectionHeader("Hero Stats")
-    KeyValRow("Level", "${s.hero.level} (${floor(s.hero.xp).toInt()}/${s.hero.xpNext.toInt()} XP)")
-    KeyValRow("Job Level", "${s.hero.jobLevel} (${floor(s.hero.jobXp).toInt()}/${s.hero.jobXpNext.toInt()})")
+    SectionHeader("Hero Core")
+    KeyValRow("Hero Level", "${s.hero.level} · ${floor(s.hero.xp).toInt()}/${s.hero.xpNext.toInt()} XP")
+    KeyValRow("Job Level", "${s.hero.jobLevel} · ${floor(s.hero.jobXp).toInt()}/${s.hero.jobXpNext.toInt()} XP")
     KeyValRow("Passive Points", s.hero.passivePoints.toString())
+    KeyValRow("Attribute Points", s.hero.attributePoints.toString())
     KeyValRow("Job Points", s.hero.jobPoints.toString())
     KeyValRow("Max HP", st.maxHp.roundToInt().toString())
-    KeyValRow("Damage Mult", "×${String.format("%.2f", st.dmgMult)}")
-    KeyValRow("Rate Mult", "×${String.format("%.2f", st.rateMult)}")
-    KeyValRow("Crit", "${String.format("%.1f", st.crit * 100)}%")
+    KeyValRow("Damage / Fire Rate", "×${String.format("%.2f", st.dmgMult)} / ×${String.format("%.2f", st.rateMult)}")
+    KeyValRow("Crit / Dodge", "${String.format("%.1f", st.crit * 100)}% / ${String.format("%.1f", st.dodge * 100)}%")
     KeyValRow("Armor / Evasion / Ward", "${st.armor.roundToInt()} / ${st.evasion.roundToInt()} / ${st.ward.roundToInt()}")
+    KeyValRow("Crafting Stock", "${resources.raw.roundToInt()} RAW")
 
-    SectionHeader("Base Stats")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (k in STAT_NAMES) {
-            PillBadge("$k: ${s.hero.stats[k] ?: 5}")
+    SectionHeader("Attribute Allocation · 2 points per level")
+    Text(
+        "Each attribute has a distinct combat effect. Spend points here; attributes are saved immediately.",
+        color = SoftCyan,
+        fontSize = 10.sp
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        for (stat in STAT_NAMES) {
+            val value = s.hero.stats[stat] ?: 5
+            Column(
+                modifier = Modifier
+                    .background(PanelBg, RoundedCornerShape(4.dp))
+                    .border(1.dp, BorderBlue, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text("$stat  $value", color = NeonCyan, fontSize = 11.sp)
+                CyberButton("+1", tone = ButtonTone.GREEN) { vm.allocateHeroStat(stat) }
+            }
         }
     }
 
-    SectionHeader("Passive Tree (tap node to allocate)")
+    SectionHeader("Passive Tree · ${s.hero.passives.size}/${PASSIVE_TREE.nodes.size - 1} allocated")
     PassiveTreeCanvas(vm)
 
-    SectionHeader("Weapons (5 Loadout Slots)")
+    SectionHeader("Weapon Loadout · 5 slots")
+    Text("Job Points upgrade weapons. Each upgrade increases that weapon's base damage by 15%.", color = SoftCyan, fontSize = 10.sp)
     s.hero.weapons.forEachIndexed { i, w ->
         val arch = WEAPON_ARCHETYPES.find { it.id == w.arch }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(PanelBg, RoundedCornerShape(4.dp))
+                .border(1.dp, if (i == s.hero.activeWeapon) ElectricCyan else BorderBlue, RoundedCornerShape(4.dp))
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Text("${i + 1}. ${w.name} Lv${w.level}", color = Color(0xFFCCFFEE), fontSize = 11.sp)
-            CyberButton(
-                text = if (i == s.hero.activeWeapon) "ACTIVE" else "EQUIP",
-                tone = if (i == s.hero.activeWeapon) ButtonTone.GREEN else ButtonTone.DEFAULT
-            ) { vm.selectWeapon(i) }
-        }
-        if (arch != null) {
-            MiniNote("${arch.dmg.toInt()} dmg · ${arch.rate}s · ${arch.proj} proj · ${arch.elem} · heat ${arch.heat}")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("${i + 1}. ${w.name} · Lv${w.level}", color = Color(0xFFCCFFEE), fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CyberButton(
+                        text = if (i == s.hero.activeWeapon) "ACTIVE" else "EQUIP",
+                        tone = if (i == s.hero.activeWeapon) ButtonTone.GREEN else ButtonTone.DEFAULT
+                    ) { vm.selectWeapon(i) }
+                    val upgradeCost = ((w.level + 2) / 3).coerceAtLeast(1)
+                    CyberButton("UP · ${upgradeCost} JP", tone = ButtonTone.GOLD) { vm.upgradeHeroWeapon(i) }
+                }
+            }
+            if (arch != null) {
+                MiniNote("${arch.dmg.toInt()} base dmg · ${arch.rate}s interval · ${arch.proj} projectiles · ${arch.elem} · heat ${arch.heat}")
+            }
         }
     }
 
-    SectionHeader("Skill Gems (up to 6)")
+    SectionHeader("Skill Gems · up to 6")
+    MiniNote("Craft a gem for 30 RAW. Job Points level gems; 1 Essence awakens a level 10 gem.")
+    if (s.hero.gems.isEmpty()) MiniNote("No skill gems equipped. Craft one below.")
     for (g in s.hero.gems) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(PanelBg, RoundedCornerShape(4.dp))
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                "${g.name} Lv${g.level}${if (g.awakened) " ★" else ""} [${g.elem}]",
-                color = Color(0xFFCCFFEE),
-                fontSize = 11.sp
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                CyberButton("LV+") { vm.levelGem(g.uid) }
-                CyberButton("AWAKEN", tone = ButtonTone.GOLD) { vm.awakenGem(g.uid) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("${g.name} Lv${g.level}${if (g.awakened) " ★" else ""} [${g.elem}]", color = Color(0xFFCCFFEE), fontSize = 11.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    CyberButton("LV+ · 1 JP") { vm.levelGem(g.uid) }
+                    CyberButton("AWAKEN · 1E", tone = ButtonTone.GOLD) { vm.awakenGem(g.uid) }
+                }
             }
+            MiniNote("Damage ×${String.format("%.2f", g.dmgMult)} · rate +${String.format("%.2f", g.rateMult)}")
+            for (sup in g.supports) MiniNote("LINKED: ${sup.name}")
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (g in GEM_LIBRARY) {
-            CyberButton("+ ${g.name}") { vm.addGem(g.id) }
+            CyberButton("+ ${g.name} · 30R") { vm.addGem(g.id) }
         }
     }
 
-    SectionHeader("Support Gems")
+    SectionHeader("Support Gems · 3 links per skill")
+    MiniNote("Each support costs 15 RAW. A support can only be linked once to the same skill.")
     for (g in s.hero.gems) {
-        for (sup in g.supports) {
-            MiniNote("${g.name} ← ${sup.name}")
-        }
-    }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (g in s.hero.gems) {
+        Text("${g.name} · ${g.supports.size}/3 links", color = NeonCyan, fontSize = 11.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (sup in SUPPORT_LIBRARY) {
-                CyberButton("${g.name}+${sup.name}") { vm.addSupport(g.uid, sup.id) }
+                if (g.supports.none { it.id == sup.id } && g.supports.size < 3) {
+                    CyberButton("${sup.name} · 15R") { vm.addSupport(g.uid, sup.id) }
+                }
             }
         }
     }
@@ -132,71 +180,128 @@ fun HeroTabContent(vm: GameViewModel) {
 private fun PassiveTreeCanvas(vm: GameViewModel) {
     val s = vm.state
     val allocated = s.hero.passives.toHashSet().apply { add("start") }
+    var selectedId by remember { mutableStateOf("start") }
+    var zoom by remember { mutableStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
+    val selectedNode = PASSIVE_TREE.nodeById[selectedId] ?: PASSIVE_TREE.nodeById.getValue("start")
+    val canAllocate = BuildSystem.canAllocatePassive(s, selectedNode.id)
 
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(220.dp)
-            .background(VoidBlack, RoundedCornerShape(3.dp))
-            .border(1.dp, BorderBlue, RoundedCornerShape(3.dp))
-            .testTag("passive_tree_canvas")
-            .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    val sx = size.width / 960f
-                    val sy = size.height / 640f
-                    val mx = offset.x / sx
-                    val my = offset.y / sy
-                    var bestId: String? = null
-                    var bd = 1e9
-                    for (n in PASSIVE_TREE.nodes) {
-                        val d = hypot(n.x - mx, n.y - my)
-                        if (d < bd) {
-                            bd = d
-                            bestId = n.id
-                        }
-                    }
-                    if (bestId != null && bd < 35.0) {
-                        vm.allocatePassive(bestId)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Pinch to zoom · drag to pan · tap a node to inspect it.", color = SoftCyan, fontSize = 10.sp)
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(300.dp)
+                .background(VoidBlack, RoundedCornerShape(4.dp))
+                .border(1.dp, BorderBlue, RoundedCornerShape(4.dp))
+                .testTag("passive_tree_canvas")
+                .pointerInput(Unit) {
+                    detectTransformGestures { centroid, gesturePan, gestureZoom, _ ->
+                        val nextZoom = (zoom * gestureZoom).coerceIn(0.75f, 4.0f)
+                        val factor = nextZoom / zoom
+                        pan = Offset(
+                            centroid.x - (centroid.x - pan.x) * factor + gesturePan.x,
+                            centroid.y - (centroid.y - pan.y) * factor + gesturePan.y
+                        )
+                        zoom = nextZoom
                     }
                 }
-            }
-    ) {
-        drawRect(VoidBlack)
-        val sx = size.width / 960f
-        val sy = size.height / 640f
+                .pointerInput(zoom, pan) {
+                    detectTapGestures { offset ->
+                        val sx = size.width / 960f
+                        val sy = size.height / 640f
+                        val nearest = PASSIVE_TREE.nodes
+                            .map { node ->
+                                val x = node.x.toFloat() * sx * zoom + pan.x
+                                val y = node.y.toFloat() * sy * zoom + pan.y
+                                node to hypot(x - offset.x, y - offset.y)
+                            }
+                            .minByOrNull { it.second }
+                        if (nearest != null && nearest.second <= 24f) {
+                            selectedId = nearest.first.id
+                        }
+                    }
+                }
+        ) {
+            drawRect(VoidBlack)
+            val sx = size.width / 960f
+            val sy = size.height / 640f
 
-        for ((a, b) in PASSIVE_TREE.edges) {
-            val na = PASSIVE_TREE.nodeById[a] ?: continue
-            val nb = PASSIVE_TREE.nodeById[b] ?: continue
-            val active = a in allocated && b in allocated
-            drawLine(
-                color = if (active) ElectricCyan else BorderBlue,
-                start = Offset(na.x.toFloat() * sx, na.y.toFloat() * sy),
-                end = Offset(nb.x.toFloat() * sx, nb.y.toFloat() * sy),
-                strokeWidth = if (active) 2.5f else 1.2f
-            )
+            for ((a, b) in PASSIVE_TREE.edges) {
+                val na = PASSIVE_TREE.nodeById[a] ?: continue
+                val nb = PASSIVE_TREE.nodeById[b] ?: continue
+                val active = a in allocated && b in allocated
+                drawLine(
+                    color = if (active) ElectricCyan else BorderBlue,
+                    start = Offset(na.x.toFloat() * sx * zoom + pan.x, na.y.toFloat() * sy * zoom + pan.y),
+                    end = Offset(nb.x.toFloat() * sx * zoom + pan.x, nb.y.toFloat() * sy * zoom + pan.y),
+                    strokeWidth = (if (active) 2.6f else 1.2f) * zoom.coerceAtLeast(0.8f)
+                )
+            }
+            for (node in PASSIVE_TREE.nodes) {
+                val isAllocated = node.id in allocated
+                val isSelected = node.id == selectedId
+                val fill = when {
+                    isAllocated -> ElectricCyan
+                    node.type == "keystone" -> Color(0xFFAA8844)
+                    node.type == "cluster" -> Color(0xFF2A6A8A)
+                    else -> Color(0xFF1A2A3A)
+                }
+                val baseRadius = when (node.type) {
+                    "start" -> 11f
+                    "keystone" -> 9f
+                    "cluster" -> 7f
+                    else -> 5f
+                }
+                val center = Offset(
+                    node.x.toFloat() * sx * zoom + pan.x,
+                    node.y.toFloat() * sy * zoom + pan.y
+                )
+                drawCircle(fill, radius = baseRadius * zoom, center = center)
+                drawCircle(
+                    color = if (isSelected) Color.White else if (isAllocated) NeonCyan else Color(0xFF2A4A6A),
+                    radius = (baseRadius + if (isSelected) 4f else 1.5f) * zoom,
+                    center = center,
+                    style = Stroke(width = (if (isSelected) 2.5f else 1.2f) * zoom.coerceAtLeast(0.8f))
+                )
+            }
         }
-        for (n in PASSIVE_TREE.nodes) {
-            val isAlloc = n.id in allocated
-            val fill = when {
-                isAlloc -> ElectricCyan
-                n.type == "keystone" -> Color(0xFFAA8844)
-                n.type == "cluster" -> Color(0xFF2A4A6A)
-                else -> Color(0xFF1A2A3A)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("VIEW ×${String.format("%.1f", zoom)}", color = SoftCyan, fontSize = 10.sp)
+            CyberButton("RESET VIEW") {
+                zoom = 1f
+                pan = Offset.Zero
             }
-            val r = when (n.type) {
-                "keystone" -> 9f
-                "cluster" -> 7f
-                else -> 5f
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(PanelBg, RoundedCornerShape(4.dp))
+                .border(1.dp, if (canAllocate) ElectricCyan else BorderBlue, RoundedCornerShape(4.dp))
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text("${selectedNode.name} · ${selectedNode.type.uppercase()}", color = NeonCyan, fontSize = 12.sp)
+            val statText = selectedNode.stats.entries.joinToString(" · ") { "${it.key} +${it.value.roundToInt()}" }
+            val description = selectedNode.desc.ifBlank {
+                if (statText.isNotBlank()) statText else "The origin of your hero's passive build."
             }
-            val center = Offset(n.x.toFloat() * sx, n.y.toFloat() * sy)
-            drawCircle(fill, radius = r, center = center)
-            drawCircle(
-                color = if (isAlloc) NeonCyan else Color(0xFF2A4A6A),
-                radius = r,
-                center = center,
-                style = Stroke(1.5f)
-            )
+            Text(description, color = SoftCyan, fontSize = 10.sp)
+            if (statText.isNotBlank() && selectedNode.desc.isNotBlank()) {
+                Text(statText, color = NeonGreen, fontSize = 10.sp)
+            }
+            when {
+                selectedNode.id in allocated -> MiniNote("ALLOCATED · this node's effects are active.")
+                canAllocate -> CyberButton("ALLOCATE · 1 PASSIVE POINT", tone = ButtonTone.GREEN) {
+                    vm.allocatePassive(selectedNode.id)
+                }
+                s.hero.passivePoints <= 0 -> MiniNote("Need a Passive Point. Earn one each Hero Level.")
+                else -> MiniNote("LOCKED PATH · allocate an adjacent node first.")
+            }
         }
     }
 }
