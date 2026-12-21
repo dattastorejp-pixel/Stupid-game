@@ -137,6 +137,20 @@ fun HeroTabContent(vm: GameViewModel) {
             if (arch != null) {
                 MiniNote("${arch.dmg.toInt()} base dmg · ${arch.rate}s interval · ${arch.proj} projectiles · ${arch.elem} · heat ${arch.heat}")
             }
+            MiniNote("Weapon mods · ${w.mods.size}/3: ${if (w.mods.isEmpty()) "none" else w.mods.joinToString()}")
+            if (w.mods.size < 3 && resources.raw >= 20.0) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (mod in SUPPORT_LIBRARY) {
+                        if (mod.id !in w.mods) {
+                            CyberButton("+ ${mod.name} · 20R") { vm.addHeroWeaponMod(i, mod.id) }
+                        }
+                    }
+                }
+            } else if (w.mods.size >= 3) {
+                MiniNote("All weapon mod slots are occupied.")
+            } else {
+                MiniNote("Need 20 RAW to craft a weapon mod.")
+            }
         }
     }
 
