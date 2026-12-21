@@ -99,9 +99,8 @@ object BridgeSystem {
             "assassin" to 8.0,
             "commander" to 2.0 + tier * 2.0
         )
-        if ((run.chaos?.level ?: 0) >= 3) {
-            weights["elite"] = (weights["elite"] ?: 14.0) + 15.0
-        }
+        val chaosEliteRate = run.chaos?.mods?.find { it.id == "elite_rate" }?.value ?: 0.0
+        weights["elite"] = (weights["elite"] ?: 14.0) * (1.0 + chaosEliteRate)
         val total = weights.values.sum()
         var r = Random.nextDouble() * total
         var type = "swarm"
@@ -114,6 +113,7 @@ object BridgeSystem {
         }
         val tpl = ENEMY_ARCHETYPES[type] ?: ENEMY_ARCHETYPES.getValue("swarm")
         val chaosHp = run.chaos?.mods?.find { it.id == "enemy_hp" }?.value ?: 0.0
+        val chaosDmg = run.chaos?.mods?.find { it.id == "enemy_dmg" }?.value ?: 0.0
         val hpMult = (1.0 + tier * 0.35) * (1.0 + chaosHp)
 
         e.dead = false
@@ -125,7 +125,7 @@ object BridgeSystem {
         e.maxHp = (tpl.hp * hpMult).roundToInt().toDouble()
         e.hp = e.maxHp
         e.speed = tpl.speed * (0.9 + Random.nextDouble() * 0.2) * (1.0 - run.enemySlow)
-        e.dmg = tpl.dmg * (1.0 + tier * 0.2)
+        e.dmg = tpl.dmg * (1.0 + tier * 0.2) * (1.0 + chaosDmg)
         e.elem = tpl.elem
         e.colorHex = tpl.colorHex
         e.xp = tpl.xp * (1.0 + tier * 0.2)
@@ -387,7 +387,9 @@ object BridgeSystem {
         }
         run.spawnCd -= dt
         if (run.spawnCd <= 0.0) {
-            run.spawnCd = max(0.18, 0.55 - min(0.3, run.t * 0.002) - run.swarmBonus * 0.2)
+            val chaosSpawnRate = run.chaos?.mods?.find { it.id == "spawn_rate" }?.value ?: 0.0
+            val baseSpawnCd = 0.55 - min(0.3, run.t * 0.002) - run.swarmBonus * 0.2
+            run.spawnCd = max(0.18, baseSpawnCd * (1.0 - chaosSpawnRate).coerceAtLeast(0.1))
             spawnEnemy(state, pools)
         }
         run.bossCd -= dt
