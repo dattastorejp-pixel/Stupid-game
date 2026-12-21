@@ -13,9 +13,9 @@ object PrestigeSystem {
         return when (layer) {
             "rebirth" -> state.hero.level >= 10 && state.meta.totalRuns >= 1
             "collapse" -> p.rebirths >= 1 && state.world.ecology.collapsed
-            "override" -> p.collapses >= 2
-            "ascend" -> p.overrides >= 1
-            "exalt" -> p.ascensions >= 1
+            "override" -> p.collapses >= (p.overrides + 1) * 2
+            "ascend" -> p.overrides >= p.ascensions + 1
+            "exalt" -> p.ascensions >= p.exaltations + 1
             else -> false
         }
     }
