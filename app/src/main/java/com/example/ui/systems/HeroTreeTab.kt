@@ -35,8 +35,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.model.GEM_LIBRARY
+import com.example.model.GemInstance
 import com.example.model.STAT_NAMES
 import com.example.model.SUPPORT_LIBRARY
+import com.example.model.StatDelta
 import com.example.model.WEAPON_ARCHETYPES
 import com.example.systems.BuildSystem
 import com.example.systems.PASSIVE_TREE
@@ -52,6 +54,7 @@ import com.example.ui.theme.BoneWhite
 import com.example.ui.theme.BorderBlue
 import com.example.ui.theme.BrightSlate
 import com.example.ui.theme.ElectricCyan
+import com.example.ui.theme.MutedTeal
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonGreen
 import com.example.ui.theme.PanelBg
@@ -59,6 +62,7 @@ import com.example.ui.theme.SoftCyan
 import com.example.ui.theme.SpectralViolet
 import com.example.ui.theme.VoidBlack
 import com.example.viewmodel.GameViewModel
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -69,6 +73,7 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
     val s = remember(refreshVersion) { vm.state }
     val st = BuildSystem.computeStats(s)
     val resources = s.idle.resources
+    val rawStock = floor(resources.raw).toInt()
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -96,7 +101,7 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
     KeyValRow("Projectile Mods", "Multi +${st.multishot} · Pierce +${st.pierce}")
     KeyValRow("Fire / Ice / Lightning", "×${String.format("%.2f", st.elemMult["fire"] ?: 1.0)} · ×${String.format("%.2f", st.elemMult["ice"] ?: 1.0)} · ×${String.format("%.2f", st.elemMult["lightning"] ?: 1.0)}")
     KeyValRow("Lightning Chain / Bounce", "+${st.chain} · +${st.bounce}")
-    KeyValRow("Crafting Stock", "${resources.raw.roundToInt()} RAW")
+    KeyValRow("Crafting Stock", "$rawStock RAW")
 
     SectionHeader("Attribute Allocation · 2 points per level")
     Text(
@@ -179,33 +184,69 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
             }
             Text("Weapon Mods · ${w.mods.size}/3", color = NeonCyan, fontSize = 10.sp)
             if (w.mods.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (modId in w.mods) {
                         val modName = SUPPORT_LIBRARY.find { it.id == modId }?.name ?: modId
-                        CyberButton("REMOVE $modName · +10R") { vm.removeHeroWeaponMod(i, modId) }
-                    }
-                }
-            }
-            if (w.mods.size < 3 && resources.raw >= 20.0) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (mod in SUPPORT_LIBRARY) {
-                        if (mod.id !in w.mods) {
-                            CyberButton("+ ${mod.name} · 20R") { vm.addHeroWeaponMod(i, mod.id) }
+                        val modFx = weaponModEffectText(modId)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(PanelBg, RoundedCornerShape(4.dp))
+                                .border(1.dp, BorderBlue, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                                Text(modName, color = BoneWhite, fontSize = 11.sp)
+                                if (modFx.isNotEmpty()) {
+                                    Text(modFx, color = AcidLime, fontSize = 10.sp)
+                                }
+                            }
+                            CyberButton("REMOVE · +10R") { vm.removeHeroWeaponMod(i, modId) }
                         }
                     }
                 }
-            } else if (w.mods.size >= 3) {
-                MiniNote("All weapon mod slots are occupied.")
+            }
+            if (w.mods.size < 3) {
+                val canAffordMod = resources.raw >= 20.0
+                if (!canAffordMod) {
+                    MiniNote("Stock: ${rawStock}/20 RAW — earn RAW to install.")
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (mod in SUPPORT_LIBRARY) {
+                        if (mod.id !in w.mods) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(PanelBg, RoundedCornerShape(4.dp))
+                                    .border(1.dp, BorderBlue, RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                                    Text(mod.name, color = BoneWhite, fontSize = 11.sp)
+                                    Text(weaponModEffectText(mod.id), color = MutedTeal, fontSize = 10.sp)
+                                }
+                                CyberButton("+ ${mod.name} · 20R", enabled = canAffordMod) {
+                                    vm.addHeroWeaponMod(i, mod.id)
+                                }
+                            }
+                        }
+                    }
+                }
             } else {
-                MiniNote("Need 20 RAW to craft a weapon mod.")
+                MiniNote("All weapon mod slots are occupied.")
             }
         }
     }
 
-    SectionHeader("Skill Gems · up to 6")
-    MiniNote("Craft a gem for 30 RAW. Job Points level gems; 1 Essence awakens a level 10 gem.")
+    SectionHeader("Skill Gems · ${s.hero.gems.size}/6 equipped")
+    MiniNote("Craft a gem for 30 RAW (Stock: ${rawStock} RAW). Job Points level gems; 1 Essence awakens a Lv10+ gem.")
     if (s.hero.gems.isEmpty()) MiniNote("No skill gems equipped. Craft one below.")
     for (g in s.hero.gems) {
+        val gemDef = GEM_LIBRARY.find { it.id == g.id }
         VoidPanelCard(
             capDp = 22.dp,
             contentPadding = 10.dp,
@@ -242,43 +283,108 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
                     }
                 }
             }
-            MiniNote("Damage ×${String.format("%.2f", g.dmgMult)} · rate +${String.format("%.2f", g.rateMult)}")
+            if (gemDef != null) {
+                MiniNote("Role: ${gemDef.desc}")
+            }
+            Text("Current effect: ${gemCurrentEffectText(g)}", color = AcidLime, fontSize = 10.sp)
+            if (g.supports.isNotEmpty()) {
+                Text("Net with links: ${gemCombinedEffectText(g)}", color = SoftCyan, fontSize = 10.sp)
+            }
             CyberButton("SALVAGE GEM · +15R", tone = ButtonTone.GOLD) { vm.removeGem(g.uid) }
             for (sup in g.supports) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(PanelBg, RoundedCornerShape(4.dp))
+                        .border(1.dp, BorderBlue, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("LINKED: ${sup.name}", color = SoftCyan, fontSize = 10.sp)
+                    Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                        Text("LINKED: ${sup.name}", color = SoftCyan, fontSize = 10.sp)
+                        Text(
+                            supportEffectText(sup.effect, sup.addProj, sup.addPierce, sup.addChain, sup.addEcho),
+                            color = AcidLime,
+                            fontSize = 10.sp
+                        )
+                    }
                     CyberButton("UNLINK · +7R") { vm.removeSupport(g.uid, sup.uid) }
                 }
             }
         }
     }
-    if (s.hero.gems.size < 6 && resources.raw >= 30.0) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (g in GEM_LIBRARY) {
+
+    val canCraftBySlots = s.hero.gems.size < 6
+    val canAffordGem = resources.raw >= 30.0
+    Text("Craft Skill Gem · 30 RAW (Stock: ${rawStock} RAW)", color = NeonCyan, fontSize = 11.sp)
+    if (!canCraftBySlots) {
+        MiniNote("All 6 skill gem slots are occupied. Salvage a gem above to free a slot.")
+    } else if (!canAffordGem) {
+        MiniNote("Need 30 RAW to craft (you have ${rawStock} RAW).")
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        for (gemDef in GEM_LIBRARY) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PanelBg, RoundedCornerShape(4.dp))
+                    .border(1.dp, BorderBlue, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.weight(1f).padding(end = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
-                        painter = painterResource(id = gemIconRes(g.id)),
-                        contentDescription = g.name,
+                        painter = painterResource(id = gemIconRes(gemDef.id)),
+                        contentDescription = gemDef.name,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(34.dp)
                     )
-                    CyberButton("+ ${g.name} · 30R") { vm.addGem(g.id) }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("${gemDef.name} [${gemDef.elem}]", color = BoneWhite, fontSize = 11.sp)
+                        Text(gemDef.desc, color = MutedTeal, fontSize = 10.sp)
+                    }
                 }
+                CyberButton(
+                    text = "+ CRAFT · 30R",
+                    tone = if (canCraftBySlots && canAffordGem) ButtonTone.GREEN else ButtonTone.DEFAULT,
+                    enabled = canCraftBySlots && canAffordGem
+                ) { vm.addGem(gemDef.id) }
             }
         }
-    } else {
-        MiniNote(if (s.hero.gems.size >= 6) "All 6 skill gem slots are occupied." else "Need 30 RAW to craft a skill gem.")
     }
 
     SectionHeader("Support Gems · 3 links per skill")
-    MiniNote("Each support costs 15 RAW. A support can only be linked once to the same skill.")
+    MiniNote("Each support costs 15 RAW (Stock: ${rawStock} RAW). A support can only be linked once per skill.")
+    if (s.hero.gems.isEmpty()) {
+        MiniNote("Craft a skill gem above to link supports:")
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (sup in SUPPORT_LIBRARY) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(PanelBg, RoundedCornerShape(4.dp))
+                        .border(1.dp, BorderBlue, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(sup.name, color = BoneWhite, fontSize = 11.sp)
+                    Text(
+                        supportEffectText(sup.effect, sup.addProj, sup.addPierce, sup.addChain, sup.addEcho),
+                        color = AcidLime,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+        }
+    }
+    val canAffordSupport = resources.raw >= 15.0
     for (g in s.hero.gems) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -292,14 +398,106 @@ fun HeroTabContent(vm: GameViewModel, refreshVersion: Long) {
             )
             Text("${g.name} · ${g.supports.size}/3 links", color = NeonCyan, fontSize = 11.sp)
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (sup in SUPPORT_LIBRARY) {
-                if (g.supports.none { it.id == sup.id } && g.supports.size < 3 && resources.raw >= 15.0) {
-                    CyberButton("${sup.name} · 15R") { vm.addSupport(g.uid, sup.id) }
+        if (g.supports.size >= 3) {
+            MiniNote("All 3 support slots linked on ${g.name}.")
+        } else {
+            if (!canAffordSupport) {
+                MiniNote("Need 15 RAW to link (you have ${rawStock} RAW).")
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (sup in SUPPORT_LIBRARY) {
+                    if (g.supports.none { it.id == sup.id }) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(PanelBg, RoundedCornerShape(4.dp))
+                                .border(1.dp, BorderBlue, RoundedCornerShape(4.dp))
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                                Text(sup.name, color = BoneWhite, fontSize = 11.sp)
+                                Text(
+                                    supportEffectText(sup.effect, sup.addProj, sup.addPierce, sup.addChain, sup.addEcho),
+                                    color = AcidLime,
+                                    fontSize = 10.sp
+                                )
+                            }
+                            CyberButton("LINK · 15R", enabled = canAffordSupport) { vm.addSupport(g.uid, sup.id) }
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+private fun formatSignedPct(v: Double): String {
+    val pct = v * 100.0
+    val formatted = if (abs(pct - pct.roundToInt()) < 0.05) {
+        pct.roundToInt().toString()
+    } else {
+        String.format("%.1f", pct)
+    }
+    return if (pct >= 0.0) "+$formatted%" else "$formatted%"
+}
+
+private fun weaponModEffectText(modId: String): String = when (modId) {
+    "multishot" -> "+1 shot"
+    "pierce" -> "+1 pierce"
+    "chain" -> "+1 chain"
+    "echo" -> "+1 echo bounce"
+    else -> ""
+}
+
+private fun supportEffectText(
+    effect: StatDelta,
+    addProj: Int,
+    addPierce: Int,
+    addChain: Int,
+    addEcho: Int
+): String {
+    val parts = mutableListOf<String>()
+    if (addProj > 0) parts += "+$addProj shot${if (addProj > 1) "s" else ""}"
+    if (addPierce > 0) parts += "+$addPierce pierce"
+    if (addChain > 0) parts += "+$addChain chain"
+    if (addEcho > 0) parts += "+$addEcho echo bounce"
+    if (effect.dmgMult != 0.0) parts += "${formatSignedPct(effect.dmgMult)} dmg"
+    if (effect.rateMult != 0.0) parts += "${formatSignedPct(effect.rateMult)} rate"
+    return parts.joinToString(" · ")
+}
+
+private fun gemCurrentEffectText(g: GemInstance): String {
+    val elemBonus = 0.15 * g.level / 20.0
+    val parts = mutableListOf(
+        "${formatSignedPct(g.dmgMult)} dmg",
+        "${formatSignedPct(elemBonus)} ${g.elem} dmg"
+    )
+    if (g.rateMult != 0.0) {
+        parts.add(1, "${formatSignedPct(g.rateMult)} rate")
+    }
+    return parts.joinToString(" · ")
+}
+
+private fun gemCombinedEffectText(g: GemInstance): String {
+    val elemBonus = 0.15 * g.level / 20.0
+    val netDmg = g.dmgMult + g.supports.sumOf { it.effect.dmgMult }
+    val netRate = g.rateMult + g.supports.sumOf { it.effect.rateMult }
+    val totalProj = g.supports.sumOf { it.addProj }
+    val totalPierce = g.supports.sumOf { it.addPierce }
+    val totalChain = g.supports.sumOf { it.addChain }
+    val totalEcho = g.supports.sumOf { it.addEcho }
+    val parts = mutableListOf(
+        "${formatSignedPct(netDmg)} dmg",
+        "${formatSignedPct(elemBonus)} ${g.elem} dmg"
+    )
+    if (netRate != 0.0) parts.add(1, "${formatSignedPct(netRate)} rate")
+    if (totalProj > 0) parts += "+$totalProj shot${if (totalProj > 1) "s" else ""}"
+    if (totalPierce > 0) parts += "+$totalPierce pierce"
+    if (totalChain > 0) parts += "+$totalChain chain"
+    if (totalEcho > 0) parts += "+$totalEcho echo bounce"
+    return parts.joinToString(" · ")
 }
 
 private fun weaponIconRes(arch: String): Int = when (arch) {
