@@ -54,7 +54,7 @@ class CoreSystemsTest {
         state.hero.attributePoints = 1
 
         assertTrue(BuildSystem.allocateAttribute(state, "STR"))
-        assertEquals(6, state.hero.stats["STR"])
+        assertEquals(6, state.hero.stats["STR"] ?: 0)
         assertEquals(0, state.hero.attributePoints)
         assertEquals(1.01, BuildSystem.computeStats(state).dmgMult, 0.000000001)
         assertFalse(BuildSystem.allocateAttribute(state, "STR"))
