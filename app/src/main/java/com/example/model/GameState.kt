@@ -188,7 +188,8 @@ data class CompanionsState(
     var rebootCd: Double = 0.0,
     val cards: MutableList<EnemyCard> = mutableListOf(),
     val ghostEchoes: MutableList<GhostEcho> = mutableListOf(),
-    val tamed: MutableList<TamedEnemy> = mutableListOf()
+    val tamed: MutableList<TamedEnemy> = mutableListOf(),
+    val passives: MutableList<String> = mutableListOf()
 )
 
 @Serializable
@@ -216,7 +217,9 @@ data class CompanionInstance(
     @Transient var y: Double = 0.0,
     @Transient var hasPos: Boolean = false,
     @Transient var fireFlash: Double = 0.0,
-    @Transient var hitFlash: Double = 0.0
+    @Transient var hitFlash: Double = 0.0,
+    @Transient var shieldTimer: Double = 0.0,
+    @Transient var respawnCd: Double = 0.0
 )
 
 @Serializable

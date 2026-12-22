@@ -50,6 +50,7 @@ object BridgeSystem {
         }
         MetaSystem.addChronicle(state, "Run started in ${state.world.sector}")
         AudioEngine.fanfare()
+        CompanionsSystem.reviveDownedForNewRun(state)
         pools.resetRunPools()
     }
 
@@ -345,6 +346,8 @@ object BridgeSystem {
             p.hitSet.clear()
             p.sourceWeapon = arch.id
             p.sourceEnemy = null
+            p.spriteKind = ""
+            p.scavengeOnKill = false
         }
         h.heat += arch.heat * heatMult
         run.shotThisFrame = true
@@ -484,7 +487,14 @@ object BridgeSystem {
                     if (e in p.hitSet) continue
                     if (abs(p.x - e.x) < e.w / 2.0 + p.radius && abs(p.y - e.y) < e.h / 2.0 + p.radius) {
                         p.hitSet.add(e)
-                        CombatSystem.damageEnemy(state, e, p.dmg, p.elem, pools, bus)
+                        val killed = CombatSystem.damageEnemy(state, e, p.dmg, p.elem, pools, bus)
+                        if (p.scavengeOnKill && killed) {
+                            val scavMult = 1.0 + DroneTreeSystem.computeModifiers(state).scavengeBonusMult
+                            state.idle.resources.raw += max(1.0, e.xp * 0.25 * scavMult)
+                        }
+                        if (p.spriteKind == "gunner") {
+                            pools.spawnBurst(p.x, p.y, size = 76.0, life = 0.32, kind = "gunner_hit")
+                        }
                         if (p.aoe > 0.0) {
                             for (o in pools.enemies.items) {
                                 if (!o.active || o.dead || o === e) continue
@@ -529,7 +539,11 @@ object BridgeSystem {
                     if (!g.active || g.decrypted) continue
                     if (abs(p.x - g.x) < g.w / 2.0 && abs(p.y - g.y) < g.h / 2.0) {
                         g.hp -= p.dmg
-                        pools.spawnParticles(p.x, p.y, 0xFFFFCC66L, 3)
+                        if (p.spriteKind == "gunner") {
+                            pools.spawnBurst(p.x, p.y, size = 60.0, life = 0.28, kind = "gunner_hit")
+                        } else {
+                            pools.spawnParticles(p.x, p.y, 0xFFFFCC66L, 3)
+                        }
                         if (g.hp <= 0.0) {
                             g.decrypted = true
                             pools.spawnCallout(g.x, g.y - 20.0, "DECRYPTED!", 0xFF66FF66L, 1.3)
@@ -540,7 +554,19 @@ object BridgeSystem {
                     }
                 }
             } else {
-                if (abs(p.x - run.heroX) < 26.0 && abs(p.y - 520.0) < 26.0) {
+                var absorbedByDrone = false
+                for (uidStr in state.companions.active) {
+                    val comp = state.companions.roster.find { it.uid == uidStr } ?: continue
+                    if (!comp.hasPos || !comp.alive || comp.hp <= 0.0) continue
+                    val hitRadius = if (comp.role == "Tank" || comp.id == "bulwark") 26.0 else 20.0
+                    if (abs(p.x - comp.x) < hitRadius && abs(p.y - comp.y) < hitRadius) {
+                        CompanionsSystem.damageCompanion(state, comp, p.dmg, pools)
+                        pools.projectiles.release(p)
+                        absorbedByDrone = true
+                        break
+                    }
+                }
+                if (!absorbedByDrone && abs(p.x - run.heroX) < 26.0 && abs(p.y - 520.0) < 26.0) {
                     val hpBeforeHit = run.hp
                     CombatSystem.damagePlayer(state, p.dmg, pools, bus)
                     val damageDealt = (hpBeforeHit - run.hp).coerceAtLeast(0.0)
@@ -603,7 +629,10 @@ object BridgeSystem {
                     p.colorHex = e.colorHex
                     p.aoe = 0.0
                     p.hitSet.clear()
+                    p.sourceWeapon = null
                     p.sourceEnemy = e
+                    p.spriteKind = ""
+                    p.scavengeOnKill = false
                 }
             }
             if (e.isBoss && e.phase == 1 && e.hp < e.maxHp * 0.5) {

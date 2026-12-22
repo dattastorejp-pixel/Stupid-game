@@ -444,12 +444,64 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun recruitCompanion(templateId: String) {
-        CompanionsSystem.recruitCompanion(state, templateId)
+        if (CompanionsSystem.recruitCompanion(state, templateId) != null) {
+            saveNow()
+        }
+        refreshUi()
+    }
+
+    fun upgradeCompanion(uidStr: String) {
+        if (CompanionsSystem.upgradeCompanion(state, uidStr)) {
+            saveNow()
+        }
+        refreshUi()
+    }
+
+    fun repairCompanion(uidStr: String) {
+        if (CompanionsSystem.repairCompanion(state, uidStr)) {
+            saveNow()
+        }
+        refreshUi()
+    }
+
+    fun overchargeSquad() {
+        if (CompanionsSystem.overchargeSquad(state, pools)) {
+            saveNow()
+        }
+        refreshUi()
+    }
+
+    fun dismissCompanion(uidStr: String) {
+        if (CompanionsSystem.dismissCompanion(state, uidStr)) {
+            saveNow()
+        }
+        refreshUi()
+    }
+
+    fun cycleCompanionAi(uidStr: String) {
+        if (CompanionsSystem.cycleCompanionAi(state, uidStr)) {
+            saveNow()
+        }
+        refreshUi()
+    }
+
+    fun allocateDronePassive(nodeId: String) {
+        if (com.example.systems.DroneTreeSystem.allocate(state, nodeId)) {
+            saveNow()
+        }
+        refreshUi()
+    }
+
+    fun refundDroneTree() {
+        if (com.example.systems.DroneTreeSystem.refundAll(state)) {
+            saveNow()
+        }
         refreshUi()
     }
 
     fun setFormation(form: String) {
         CompanionsSystem.setFormation(state, form)
+        saveNow()
         refreshUi()
     }
 
@@ -458,11 +510,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val active = state.companions.active
         if (uidStr in active) active.remove(uidStr)
         else if (active.size < 3) active.add(uidStr)
+        saveNow()
         refreshUi()
     }
 
     fun setAllCompanionsAi(ai: String) {
         for (c in state.companions.roster) c.ai = ai
+        saveNow()
         refreshUi()
     }
 

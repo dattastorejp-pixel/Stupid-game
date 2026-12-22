@@ -50,17 +50,20 @@ data class CompanionTemplate(
     val hp: Double = 0.0,
     val heal: Double = 0.0,
     val speed: Double = 1.0,
-    val colorHex: Long
+    val colorHex: Long,
+    val costRaw: Double = 40.0,
+    val costRefined: Double = 0.0,
+    val costCrafted: Double = 0.0
 )
 
 val COMPANION_TEMPLATES = listOf(
-    CompanionTemplate("gunner", "Gunner", "DPS", dmg = 4.0, rate = 0.4, colorHex = 0xFF66CCFFL),
-    CompanionTemplate("bulwark", "Bulwark", "Tank", hp = 60.0, colorHex = 0xFFFFCC66L),
-    CompanionTemplate("medic", "Medic", "Support", heal = 6.0, colorHex = 0xFF66FF66L),
-    CompanionTemplate("scout", "Scout", "Utility", speed = 2.0, colorHex = 0xFFFFFF66L),
-    CompanionTemplate("hybrid", "Hybrid", "Hybrid", dmg = 3.0, hp = 30.0, colorHex = 0xFFFF66FFL),
-    CompanionTemplate("sniper", "Sniper", "DPS", dmg = 14.0, rate = 0.9, colorHex = 0xFF66FFFFL),
-    CompanionTemplate("orbital", "Orbital Platform", "Utility", dmg = 8.0, rate = 1.2, colorHex = 0xFFFF6666L)
+    CompanionTemplate("gunner", "Gunner", "DPS", dmg = 4.0, rate = 0.4, colorHex = 0xFF66CCFFL, costRaw = 40.0),
+    CompanionTemplate("bulwark", "Bulwark", "Tank", hp = 60.0, colorHex = 0xFFFFCC66L, costRaw = 50.0),
+    CompanionTemplate("medic", "Medic", "Support", heal = 6.0, colorHex = 0xFF66FF66L, costRaw = 45.0),
+    CompanionTemplate("scout", "Scout", "Utility", speed = 2.0, colorHex = 0xFFFFFF66L, costRaw = 35.0),
+    CompanionTemplate("hybrid", "Hybrid", "Hybrid", dmg = 3.0, hp = 30.0, colorHex = 0xFFFF66FFL, costRaw = 65.0, costRefined = 10.0),
+    CompanionTemplate("sniper", "Sniper", "DPS", dmg = 14.0, rate = 0.9, colorHex = 0xFF66FFFFL, costRaw = 75.0, costRefined = 12.0, costCrafted = 3.0),
+    CompanionTemplate("orbital", "Orbital Platform", "Utility", dmg = 8.0, rate = 1.2, colorHex = 0xFFFF6666L, costRaw = 90.0, costRefined = 20.0, costCrafted = 8.0)
 )
 
 data class EnemyArchetype(

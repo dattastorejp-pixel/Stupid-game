@@ -18,21 +18,77 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.random.Random
 
+data class DroneCost(
+    val raw: Double = 0.0,
+    val refined: Double = 0.0,
+    val crafted: Double = 0.0
+) {
+    fun format(): String {
+        val parts = mutableListOf<String>()
+        if (raw > 0.0) parts += "${raw.toInt()} RAW"
+        if (refined > 0.0) parts += "${refined.toInt()} REF"
+        if (crafted > 0.0) parts += "${crafted.toInt()} CRF"
+        return parts.joinToString(" · ").ifEmpty { "FREE" }
+    }
+}
+
 object CompanionsSystem {
     const val HERO_DRAW_CENTER_Y = 496.0
     const val ORBIT_CENTER_Y = 486.0
     const val ORBIT_RADIUS_X = 136.0
     const val ORBIT_RADIUS_Y = 36.0
+    const val MAX_COMPANION_LEVEL = 10
+    const val REPAIR_COST_RAW = 10.0
+    const val OVERCHARGE_COST_CRAFTED = 5.0
+    const val DOWNED_RESPAWN_SECONDS = 15.0
+    val AI_MODES = listOf("Aggressive", "Defensive", "Support", "Scavenge")
+
+    fun canAfford(state: GameState, cost: DroneCost): Boolean {
+        val res = state.idle.resources
+        return res.raw >= cost.raw && res.refined >= cost.refined && res.crafted >= cost.crafted
+    }
+
+    private fun spend(state: GameState, cost: DroneCost): Boolean {
+        if (!canAfford(state, cost)) return false
+        val res = state.idle.resources
+        res.raw -= cost.raw
+        res.refined -= cost.refined
+        res.crafted -= cost.crafted
+        return true
+    }
+
+    fun recruitCost(templateId: String): DroneCost {
+        val t = COMPANION_TEMPLATES.find { it.id == templateId } ?: return DroneCost()
+        return DroneCost(raw = t.costRaw, refined = t.costRefined, crafted = t.costCrafted)
+    }
+
+    fun upgradeCost(c: CompanionInstance): DroneCost {
+        if (c.level >= MAX_COMPANION_LEVEL) return DroneCost()
+        return DroneCost(
+            raw = 25.0 + (c.level - 1) * 20.0,
+            refined = if (c.level >= 3) (c.level - 2) * 5.0 else 0.0,
+            crafted = if (c.level >= 4) (c.level - 3) * 2.0 else 0.0
+        )
+    }
+
+    fun dismissRefundRaw(c: CompanionInstance): Double {
+        val base = COMPANION_TEMPLATES.find { it.id == c.id }?.costRaw ?: 40.0
+        return (base * 0.5) + (c.level - 1) * 10.0
+    }
 
     fun recruitCompanion(state: GameState, templateId: String): CompanionInstance? {
         val t = COMPANION_TEMPLATES.find { it.id == templateId } ?: return null
+        val cost = DroneCost(raw = t.costRaw, refined = t.costRefined, crafted = t.costCrafted)
+        if (!spend(state, cost)) return null
+        val hpMult = 1.0 + DroneTreeSystem.computeModifiers(state).hpMult
+        val startMaxHp = kotlin.math.round((100.0 + t.hp) * hpMult)
         val c = CompanionInstance(
             uid = uid(),
             id = t.id,
             name = t.name,
             role = t.role,
-            hp = 100.0 + t.hp,
-            maxHp = 100.0 + t.hp,
+            hp = startMaxHp,
+            maxHp = startMaxHp,
             dmg = t.dmg,
             rate = t.rate,
             heal = t.heal,
@@ -41,6 +97,124 @@ object CompanionsSystem {
         )
         state.companions.roster.add(c)
         return c
+    }
+
+    fun upgradeCompanion(state: GameState, uidStr: String): Boolean {
+        val c = state.companions.roster.find { it.uid == uidStr } ?: return false
+        if (c.level >= MAX_COMPANION_LEVEL) return false
+        val cost = upgradeCost(c)
+        if (!spend(state, cost)) return false
+        c.level += 1
+        val hpGain = max(18.0, (c.maxHp * 0.20))
+        c.maxHp = kotlin.math.round(c.maxHp + hpGain)
+        if (c.alive) {
+            c.hp = min(c.maxHp, c.hp + max(hpGain, c.maxHp * 0.25))
+        } else {
+            c.alive = true
+            c.respawnCd = 0.0
+            c.hp = c.maxHp * 0.5
+        }
+        if (c.dmg > 0.0) c.dmg = c.dmg * 1.20 + 0.5
+        if (c.heal > 0.0) c.heal = c.heal * 1.18 + 0.4
+        if (c.rate > 0.18) c.rate = (c.rate * 0.96).coerceAtLeast(0.18)
+        return true
+    }
+
+    fun repairCompanion(state: GameState, uidStr: String): Boolean {
+        val c = state.companions.roster.find { it.uid == uidStr } ?: return false
+        if (c.alive && c.hp >= c.maxHp - 0.5) return false
+        if (!spend(state, DroneCost(raw = REPAIR_COST_RAW))) return false
+        c.alive = true
+        c.respawnCd = 0.0
+        c.hp = c.maxHp
+        return true
+    }
+
+    fun overchargeSquad(state: GameState, pools: FxPools): Boolean {
+        val comp = state.companions
+        if (comp.roster.isEmpty()) return false
+        if (!spend(state, DroneCost(crafted = OVERCHARGE_COST_CRAFTED))) return false
+        comp.syncRate = 100.0
+        comp.rebootCd = 0.0
+        for (c in comp.roster) {
+            c.alive = true
+            c.respawnCd = 0.0
+            c.hp = c.maxHp
+            c.bond = clamp(c.bond + 5.0, 0.0, 100.0)
+            if (c.role == "Tank") {
+                c.shieldTimer = 2.6
+                c.fireCd = 4.6
+            }
+        }
+        AudioEngine.fanfare()
+        state.run?.let {
+            pools.spawnShockwave(it.heroX, 500.0, 170.0, 0xFFC77DFFL, 3.5, 0.42)
+            pools.spawnCallout(it.heroX, 440.0, "SQUAD OVERCHARGED!", 0xFFC77DFFL, 1.45)
+        }
+        return true
+    }
+
+    fun dismissCompanion(state: GameState, uidStr: String): Boolean {
+        val c = state.companions.roster.find { it.uid == uidStr } ?: return false
+        state.idle.resources.raw += dismissRefundRaw(c)
+        state.companions.active.remove(uidStr)
+        state.companions.roster.remove(c)
+        return true
+    }
+
+    fun cycleCompanionAi(state: GameState, uidStr: String): Boolean {
+        val c = state.companions.roster.find { it.uid == uidStr } ?: return false
+        val idx = AI_MODES.indexOf(c.ai).coerceAtLeast(0)
+        c.ai = AI_MODES[(idx + 1) % AI_MODES.size]
+        return true
+    }
+
+    fun reviveDownedForNewRun(state: GameState) {
+        for (c in state.companions.roster) {
+            if (!c.alive || c.hp <= 0.0) {
+                c.alive = true
+                c.respawnCd = 0.0
+                c.hp = max(1.0, c.maxHp * 0.5)
+            }
+            c.hitFlash = 0.0
+            c.fireFlash = 0.0
+            c.shieldTimer = 0.0
+        }
+    }
+
+    fun damageCompanion(
+        state: GameState,
+        c: CompanionInstance,
+        rawDmg: Double,
+        pools: FxPools
+    ): Boolean {
+        if (!c.alive || c.hp <= 0.0) return false
+        val mods = DroneTreeSystem.computeModifiers(state)
+        val shielded = c.id == "bulwark" && c.shieldTimer > 0.25
+        val defMult = (1.0 - mods.defPct).coerceAtLeast(0.40)
+        val domeMult = if (shielded) (1.0 - (0.65 + mods.shieldMitigationBonus).coerceAtMost(0.85)) else 1.0
+        val dmg = max(1.0, rawDmg * defMult * domeMult)
+        c.hp = (c.hp - dmg).coerceAtLeast(0.0)
+        c.hitFlash = 0.24
+        if (shielded) {
+            pools.spawnParticles(c.x, c.y, 0xFF66FFFFL, 5, 130.0)
+            pools.spawnDamageNumber(c.x, c.y - 24.0, "SHIELD -${dmg.toInt()}", 0xFF66FFFFL, 0.95)
+        } else {
+            pools.spawnParticles(c.x, c.y, 0xFFFF6666L, 4, 120.0)
+            pools.spawnDamageNumber(c.x, c.y - 24.0, "-${dmg.toInt()}", 0xFFFF8888L, 0.95)
+        }
+        if (c.hp <= 0.0) {
+            c.alive = false
+            c.hp = 0.0
+            c.respawnCd = max(5.0, DOWNED_RESPAWN_SECONDS - mods.downedCdReduction)
+            c.shieldTimer = 0.0
+            pools.spawnShockwave(c.x, c.y, 64.0, 0xFFFF4466L, 3.0, 0.35)
+            pools.spawnBurst(c.x, c.y, size = 86.0, life = 0.34, kind = "gunner_hit")
+            pools.spawnCallout(c.x, c.y - 40.0, "${c.name.uppercase()} DOWN!", 0xFFFF6666L, 1.15)
+            AudioEngine.hit()
+            return true
+        }
+        return false
     }
 
     fun setFormation(state: GameState, form: String) {
@@ -52,8 +226,9 @@ object CompanionsSystem {
     fun tickCompanions(state: GameState, dt: Double, pools: FxPools, bus: EventBus) {
         val run = state.run
         val comp = state.companions
+        val mods = DroneTreeSystem.computeModifiers(state)
         if (run != null && run.active) {
-            comp.syncRate = clamp(comp.syncRate + dt * 4.0, 0.0, 100.0)
+            comp.syncRate = clamp(comp.syncRate + dt * 4.0 * (1.0 + mods.syncGainMult), 0.0, 100.0)
             comp.rebootCd = (comp.rebootCd - dt).coerceAtLeast(0.0)
         } else {
             comp.syncRate = clamp(comp.syncRate - dt * 2.0, 0.0, 100.0)
@@ -86,23 +261,57 @@ object CompanionsSystem {
             c.hasPos = true
             if (c.fireFlash > 0.0) c.fireFlash = (c.fireFlash - dt).coerceAtLeast(0.0)
             if (c.hitFlash > 0.0) c.hitFlash = (c.hitFlash - dt).coerceAtLeast(0.0)
+            if (c.shieldTimer > 0.0) c.shieldTimer = (c.shieldTimer - dt).coerceAtLeast(0.0)
             idx++
+
+            // Handle downed reboot countdown
+            if (!c.alive || c.hp <= 0.0) {
+                c.respawnCd = (c.respawnCd - dt).coerceAtLeast(0.0)
+                if (c.respawnCd <= 0.0) {
+                    c.alive = true
+                    c.hp = max(1.0, c.maxHp * 0.5)
+                    pools.spawnShockwave(c.x, c.y, 44.0, 0xFFB8FF3BL, 2.5, 0.28)
+                    pools.spawnCallout(c.x, c.y - 36.0, "${c.name.uppercase()} ONLINE", 0xFFB8FF3BL, 1.0)
+                }
+                continue
+            }
+
+            // Passive Drone Matrix hull regeneration
+            if (mods.regenPerSec > 0.0) {
+                c.hp = min(c.maxHp, c.hp + dt * mods.regenPerSec)
+            }
 
             if (c.ai == "Defensive") {
                 c.hp = min(c.maxHp, c.hp + dt * 3.0)
                 run.hp = min(run.stats.maxHp, run.hp + dt * 0.5)
             }
             if (c.ai == "Support" && c.role != "Support") {
-                val supportHeal = (if (c.heal > 0.0) c.heal else 1.0) * dt * 0.15
+                val supportHeal = (if (c.heal > 0.0) c.heal else 1.0) * dt * 0.15 * (1.0 + mods.healMult)
                 run.hp = min(run.stats.maxHp, run.hp + supportHeal)
                 for (ally in comp.roster) {
-                    if (ally.uid != c.uid) ally.hp = min(ally.maxHp, ally.hp + dt * 0.5)
+                    if (ally.uid != c.uid && ally.alive) ally.hp = min(ally.maxHp, ally.hp + dt * 0.8 * (1.0 + mods.healMult))
                 }
             }
 
             when (c.role) {
-                "Tank" -> c.hp = min(c.maxHp, c.hp + dt * 2.0)
-                "Support" -> run.hp = min(run.stats.maxHp, run.hp + dt * (if (c.heal > 0) c.heal else 1.0) * 0.2)
+                "Tank" -> {
+                    c.hp = min(c.maxHp, c.hp + dt * 2.5)
+                    c.fireCd -= dt
+                    if (c.fireCd <= 0.0) {
+                        val lowHp = run.hp < run.stats.maxHp * 0.6
+                        c.shieldTimer = 2.6 + mods.shieldDurationBonus
+                        c.fireCd = if (c.ai == "Defensive" || lowHp) 3.4 else 4.8
+                    }
+                }
+                "Support" -> {
+                    val healAmt = (if (c.heal > 0) c.heal else 1.0) * 0.2 * (1.0 + mods.healMult)
+                    run.hp = min(run.stats.maxHp, run.hp + dt * healAmt)
+                    for (ally in activeRoster) {
+                        if (ally.uid != c.uid && ally.alive) {
+                            ally.hp = min(ally.maxHp, ally.hp + dt * (healAmt * 1.4))
+                        }
+                    }
+                }
                 "DPS", "Hybrid", "Utility" -> {
                     c.fireCd -= dt
                     if (c.fireCd <= 0.0) {
@@ -126,23 +335,57 @@ object CompanionsSystem {
                                 "Scavenge" -> 0.9
                                 else -> 1.0
                             }
+                            val critMult = if (mods.critChance > 0.0 && Random.nextDouble() < mods.critChance) 1.75 else 1.0
                             val dmg = (if (c.dmg > 0) c.dmg else 3.0) *
-                                (1.0 + c.level * 0.15) *
+                                (1.0 + mods.atkMult) *
                                 (1.0 + comp.syncRate * 0.002) *
-                                aiDamageMult
-                            val killed = CombatSystem.damageEnemy(state, nearest, dmg, "physical", pools, bus)
-                            if (killed && c.ai == "Scavenge") {
-                                state.idle.resources.raw += max(1.0, nearest.xp * 0.25)
+                                aiDamageMult *
+                                critMult
+                            if (c.id == "gunner") {
+                                val p = pools.projectiles.acquire()
+                                if (p != null) {
+                                    val spawnX = c.x
+                                    val spawnY = c.y - 34.0
+                                    val dx = nearest.x - spawnX
+                                    val dy = nearest.y - spawnY
+                                    val dist = max(1.0, hypot(dx, dy))
+                                    val spd = 680.0
+                                    p.x = spawnX
+                                    p.y = spawnY
+                                    p.vx = (dx / dist) * spd
+                                    p.vy = (dy / dist) * spd
+                                    p.dmg = dmg
+                                    p.elem = "physical"
+                                    p.pierce = mods.addPierce
+                                    p.chain = mods.addChain
+                                    p.echo = 0
+                                    p.owner = "player"
+                                    p.life = 2.0
+                                    p.radius = 12.0
+                                    p.colorHex = 0xFFC77DFFL
+                                    p.aoe = 0.0
+                                    p.hitSet.clear()
+                                    p.sourceWeapon = "gunner"
+                                    p.sourceEnemy = null
+                                    p.spriteKind = "gunner"
+                                    p.scavengeOnKill = (c.ai == "Scavenge")
+                                }
+                            } else {
+                                val killed = CombatSystem.damageEnemy(state, nearest, dmg, "physical", pools, bus)
+                                if (killed && c.ai == "Scavenge") {
+                                    state.idle.resources.raw += max(1.0, nearest.xp * 0.25 * (1.0 + mods.scavengeBonusMult))
+                                }
                             }
-                            c.fireFlash = 0.18
-                            c.fireCd = (if (c.rate > 0) c.rate else 1.0) * (1.0 - comp.syncRate * 0.003)
+                            c.fireFlash = 0.20
+                            val rateDivisor = (1.0 + mods.rateMult).coerceAtLeast(1.0)
+                            c.fireCd = ((if (c.rate > 0) c.rate else 1.0) * (1.0 - comp.syncRate * 0.003)) / rateDivisor
                         } else {
                             c.fireCd = 0.5
                         }
                     }
                 }
             }
-            c.bond = clamp(c.bond + dt * 0.5, 0.0, 100.0)
+            c.bond = clamp(c.bond + dt * 0.5 * (1.0 + mods.bondGainMult), 0.0, 100.0)
         }
 
         for (g in comp.ghostEchoes) {
@@ -185,9 +428,18 @@ object CompanionsSystem {
     fun rebootPulse(state: GameState, pools: FxPools): Boolean {
         val comp = state.companions
         if (comp.rebootCd > 0.0) return false
-        comp.rebootCd = 25.0
-        comp.syncRate = clamp(comp.syncRate + 25.0, 0.0, 100.0)
-        for (c in comp.roster) c.hp = c.maxHp
+        val mods = DroneTreeSystem.computeModifiers(state)
+        comp.rebootCd = max(10.0, 25.0 - mods.rebootCdReduction)
+        comp.syncRate = clamp(comp.syncRate + 25.0 * (1.0 + mods.syncGainMult), 0.0, 100.0)
+        for (c in comp.roster) {
+            c.alive = true
+            c.respawnCd = 0.0
+            c.hp = c.maxHp
+            if (c.role == "Tank") {
+                c.shieldTimer = 2.6 + mods.shieldDurationBonus
+                c.fireCd = 4.6
+            }
+        }
         val run = state.run
         if (run != null) run.hp = min(run.stats.maxHp, run.hp + 30.0)
         AudioEngine.fanfare()

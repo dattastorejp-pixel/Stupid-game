@@ -64,6 +64,8 @@ class Projectile : Poolable {
     val hitSet: MutableSet<Enemy> = HashSet()
     var sourceWeapon: String? = null
     var sourceEnemy: Enemy? = null
+    var spriteKind: String = ""
+    var scavengeOnKill: Boolean = false
 }
 
 class Enemy : Poolable {
@@ -162,6 +164,16 @@ class Shockwave : Poolable {
     var lineWidth: Double = 2.5
 }
 
+class SpriteBurst : Poolable {
+    override var active: Boolean = false
+    var x: Double = 0.0
+    var y: Double = 0.0
+    var life: Double = 0.0
+    var maxLife: Double = 0.30
+    var size: Double = 72.0
+    var kind: String = "gunner_hit"
+}
+
 class FxPools {
     val projectiles = Pool(640) { Projectile() }
     val enemies = Pool(192) { Enemy() }
@@ -170,6 +182,7 @@ class FxPools {
     val particles = Pool(640) { Particle() }
     val callouts = Pool(96) { Callout() }
     val shockwaves = Pool(96) { Shockwave() }
+    val bursts = Pool(64) { SpriteBurst() }
 
     var screenShake: Double = 0.0
     var playerHitFlash: Double = 0.0
@@ -180,6 +193,7 @@ class FxPools {
         enemies.reset()
         gates.reset()
         shockwaves.reset()
+        bursts.reset()
         screenShake = 0.0
         playerHitFlash = 0.0
         muzzleFlash = 0.0
@@ -254,11 +268,32 @@ class FxPools {
         sw.lineWidth = lineWidth
     }
 
+    fun spawnBurst(
+        x: Double,
+        y: Double,
+        size: Double = 72.0,
+        life: Double = 0.30,
+        kind: String = "gunner_hit"
+    ) {
+        val b = bursts.acquire() ?: return
+        b.x = x
+        b.y = y
+        b.size = size
+        b.life = life
+        b.maxLife = life
+        b.kind = kind
+    }
+
     fun tickFx(dt: Double) {
         if (screenShake > 0.0) screenShake = (screenShake - dt).coerceAtLeast(0.0)
         if (playerHitFlash > 0.0) playerHitFlash = (playerHitFlash - dt).coerceAtLeast(0.0)
         if (muzzleFlash > 0.0) muzzleFlash = (muzzleFlash - dt).coerceAtLeast(0.0)
 
+        for (b in bursts.items) {
+            if (!b.active) continue
+            b.life -= dt
+            if (b.life <= 0.0) bursts.release(b)
+        }
         for (sw in shockwaves.items) {
             if (!sw.active) continue
             sw.life -= dt

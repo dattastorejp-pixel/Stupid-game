@@ -309,4 +309,149 @@ class CoreSystemsTest {
         assertTrue(BuildSystem.removeSupport(state, gem.uid, sup.uid))
         assertEquals(117.0, state.idle.resources.raw, 0.000000001)
     }
+
+    @Test
+    fun dronesRequireResourcesToRecruitUpgradeAndRepairWithRefundOnDismiss() {
+        val state = GameState()
+        // Cannot recruit without resources
+        assertNull(CompanionsSystem.recruitCompanion(state, "gunner"))
+
+        state.idle.resources.raw = 100.0
+        val gunner = CompanionsSystem.recruitCompanion(state, "gunner")!!
+        assertEquals(60.0, state.idle.resources.raw, 0.000000001)
+        assertEquals(1, gunner.level)
+        val baseDmg = gunner.dmg
+        val baseMaxHp = gunner.maxHp
+
+        assertTrue(CompanionsSystem.upgradeCompanion(state, gunner.uid))
+        assertEquals(2, gunner.level)
+        assertEquals(35.0, state.idle.resources.raw, 0.000000001)
+        assertTrue(gunner.dmg > baseDmg)
+        assertTrue(gunner.maxHp > baseMaxHp)
+
+        assertTrue(CompanionsSystem.cycleCompanionAi(state, gunner.uid))
+        assertEquals("Defensive", gunner.ai)
+
+        gunner.hp = 10.0
+        assertTrue(CompanionsSystem.repairCompanion(state, gunner.uid))
+        assertEquals(gunner.maxHp, gunner.hp, 0.000000001)
+        assertEquals(25.0, state.idle.resources.raw, 0.000000001)
+
+        assertTrue(CompanionsSystem.dismissCompanion(state, gunner.uid))
+        assertTrue(state.companions.roster.isEmpty())
+        assertEquals(55.0, state.idle.resources.raw, 0.000000001)
+    }
+
+    @Test
+    fun droneDamageRespectsBulwarkShieldDownedStateAndRebootPulseRevive() {
+        val state = GameState(run = RunState(active = true))
+        val pools = FxPools()
+        state.idle.resources.raw = 100.0
+
+        val bulwark = CompanionsSystem.recruitCompanion(state, "bulwark")!!
+        state.companions.active.add(bulwark.uid)
+        val startHp = bulwark.hp
+
+        // Active cyan dome cuts incoming damage by 65%
+        bulwark.shieldTimer = 1.5
+        assertFalse(CompanionsSystem.damageCompanion(state, bulwark, 100.0, pools))
+        assertEquals(startHp - 35.0, bulwark.hp, 0.000000001)
+        assertTrue(bulwark.hitFlash > 0.0)
+
+        // Lethal damage puts drone DOWN with respawn cooldown
+        bulwark.shieldTimer = 0.0
+        assertTrue(CompanionsSystem.damageCompanion(state, bulwark, 500.0, pools))
+        assertFalse(bulwark.alive)
+        assertEquals(0.0, bulwark.hp, 0.000000001)
+        assertEquals(CompanionsSystem.DOWNED_RESPAWN_SECONDS, bulwark.respawnCd, 0.000000001)
+
+        // Reboot Pulse revives downed drone immediately to full HP
+        assertTrue(CompanionsSystem.rebootPulse(state, pools))
+        assertTrue(bulwark.alive)
+        assertEquals(bulwark.maxHp, bulwark.hp, 0.000000001)
+        assertEquals(0.0, bulwark.respawnCd, 0.000000001)
+    }
+
+    @Test
+    fun craftedCurrencyPowersHighTierDronesUpgradesAndOvercharge() {
+        val state = GameState(run = RunState(active = true))
+        val pools = FxPools()
+        state.idle.resources.raw = 500.0
+        state.idle.resources.refined = 100.0
+        state.idle.resources.crafted = 0.0
+
+        // Sniper requires CRF
+        assertNull(CompanionsSystem.recruitCompanion(state, "sniper"))
+        state.idle.resources.crafted = 10.0
+        val sniper = CompanionsSystem.recruitCompanion(state, "sniper")!!
+        assertEquals(7.0, state.idle.resources.crafted, 0.000000001)
+
+        // Overcharge spends 5 CRF, revives/heals, maxes Sync, resets Reboot CD, and boosts Bond
+        sniper.alive = false
+        sniper.hp = 0.0
+        sniper.bond = 10.0
+        state.companions.rebootCd = 20.0
+        assertTrue(CompanionsSystem.overchargeSquad(state, pools))
+        assertEquals(2.0, state.idle.resources.crafted, 0.000000001)
+        assertTrue(sniper.alive)
+        assertEquals(sniper.maxHp, sniper.hp, 0.000000001)
+        assertEquals(100.0, state.companions.syncRate, 0.000000001)
+        assertEquals(0.0, state.companions.rebootCd, 0.000000001)
+        assertEquals(15.0, sniper.bond, 0.000000001)
+
+        // Level 4+ upgrade consumes CRF
+        sniper.level = 4
+        assertEquals(2.0, CompanionsSystem.upgradeCost(sniper).crafted, 0.000000001)
+        assertTrue(CompanionsSystem.upgradeCompanion(state, sniper.uid))
+        assertEquals(0.0, state.idle.resources.crafted, 0.000000001)
+    }
+
+    @Test
+    fun everyDroneTreeNodeIsReachableFromSwarmCore() {
+        val reachable = mutableSetOf("d_start")
+        var changed = true
+        while (changed) {
+            changed = false
+            for ((a, b) in DRONE_TREE.edges) {
+                if (a in reachable && reachable.add(b)) changed = true
+                if (b in reachable && reachable.add(a)) changed = true
+            }
+        }
+        assertEquals(DRONE_TREE.nodes.map { it.id }.toSet(), reachable)
+    }
+
+    @Test
+    fun droneTreeNodesApplyStatsScaleExistingDronesAndRefund75Percent() {
+        val state = GameState(run = RunState(active = true))
+        val pools = FxPools()
+        state.idle.resources.raw = 200.0
+        state.idle.resources.refined = 50.0
+        state.idle.resources.crafted = 20.0
+
+        val bulwark = CompanionsSystem.recruitCompanion(state, "bulwark")!!
+        val baseMaxHp = bulwark.maxHp
+
+        // Cannot skip directly to d3 before d1
+        assertFalse(DroneTreeSystem.allocate(state, "d3"))
+        assertTrue(DroneTreeSystem.allocate(state, "d1"))
+        assertEquals(125.0, state.idle.resources.raw, 0.000000001)
+        assertTrue(bulwark.maxHp > baseMaxHp)
+
+        // DEF bonus reduces incoming hit by 8%
+        val preHitHp = bulwark.hp
+        CompanionsSystem.damageCompanion(state, bulwark, 100.0, pools)
+        assertEquals(preHitHp - 92.0, bulwark.hp, 0.000000001)
+
+        // Unlock Assault pierce node via a1 -> a3
+        assertTrue(DroneTreeSystem.allocate(state, "a1"))
+        assertTrue(DroneTreeSystem.allocate(state, "a3"))
+        assertEquals(1, DroneTreeSystem.computeModifiers(state).addPierce)
+
+        // Refund returns 75% of spent resources and reverts maxHp
+        assertTrue(DroneTreeSystem.refundAll(state))
+        assertTrue(state.companions.passives.isEmpty())
+        assertEquals(baseMaxHp, bulwark.maxHp, 0.000000001)
+        // Spent 105 RAW -> refund 79 RAW -> 45 + 79 = 124 RAW
+        assertEquals(124.0, state.idle.resources.raw, 0.000000001)
+    }
 }

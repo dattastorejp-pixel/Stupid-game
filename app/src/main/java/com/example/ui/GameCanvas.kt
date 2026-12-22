@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -91,6 +92,8 @@ import com.example.ui.theme.SpectralViolet
 import com.example.ui.theme.TelemetryGreen
 import com.example.ui.theme.VoidBlack
 import com.example.viewmodel.GameViewModel
+import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.min
@@ -458,6 +461,8 @@ private fun ArcadeCanvas(
     val telegraphDash = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f) }
     val heroSheet = ImageBitmap.imageResource(R.drawable.sprite_hero_sheet)
     val gunnerSheet = ImageBitmap.imageResource(R.drawable.sprite_drone_gunner)
+    val bulwarkSheet = ImageBitmap.imageResource(R.drawable.sprite_drone_bulwark)
+    val gunnerProjSheet = ImageBitmap.imageResource(R.drawable.sprite_proj_gunner)
     val latestTopReserve by rememberUpdatedState(topReservePx)
     val latestBottomReserve by rememberUpdatedState(bottomReservePx)
 
@@ -795,15 +800,54 @@ private fun ArcadeCanvas(
         }
 
         // Projectiles
+        val projCellW = (gunnerProjSheet.width / 6).coerceAtLeast(1)
+        val projCellH = (gunnerProjSheet.height / 2).coerceAtLeast(1)
         for (p in pools.projectiles.items) {
             if (!p.active) continue
-            val pc = Color(p.colorHex)
-            drawCircle(pc, radius = ls(p.radius), center = Offset(lx(p.x), ly(p.y)))
-            drawLine(
-                color = pc.copy(alpha = 0.5f),
-                start = Offset(lx(p.x), ly(p.y)),
-                end = Offset(lx(p.x - p.vx * 0.025), ly(p.y - p.vy * 0.025)),
-                strokeWidth = 2.0f * s
+            if (p.spriteKind == "gunner") {
+                val px = lx(p.x)
+                val py = ly(p.y)
+                val drawSz = ls(46.0).roundToInt().coerceAtLeast(1)
+                val angleDeg = ((atan2(p.vy, p.vx) + PI / 2.0) * (180.0 / PI)).toFloat()
+                withTransform({
+                    rotate(degrees = angleDeg, pivot = Offset(px, py))
+                }) {
+                    drawImage(
+                        image = gunnerProjSheet,
+                        srcOffset = IntOffset(2 * projCellW, 0),
+                        srcSize = IntSize(projCellW, projCellH),
+                        dstOffset = IntOffset((px - drawSz / 2f).roundToInt(), (py - drawSz / 2f).roundToInt()),
+                        dstSize = IntSize(drawSz, drawSz),
+                        filterQuality = FilterQuality.Medium
+                    )
+                }
+            } else {
+                val pc = Color(p.colorHex)
+                drawCircle(pc, radius = ls(p.radius), center = Offset(lx(p.x), ly(p.y)))
+                drawLine(
+                    color = pc.copy(alpha = 0.5f),
+                    start = Offset(lx(p.x), ly(p.y)),
+                    end = Offset(lx(p.x - p.vx * 0.025), ly(p.y - p.vy * 0.025)),
+                    strokeWidth = 2.0f * s
+                )
+            }
+        }
+
+        // Sprite impact bursts (6-frame violet voxel explosion on row 1)
+        for (b in pools.bursts.items) {
+            if (!b.active) continue
+            val progress = clamp(1.0 - b.life / b.maxLife.coerceAtLeast(0.01), 0.0, 0.999)
+            val col = (progress * 6.0).toInt().coerceIn(0, 5)
+            val bx = lx(b.x)
+            val by = ly(b.y)
+            val bSize = ls(b.size).roundToInt().coerceAtLeast(1)
+            drawImage(
+                image = gunnerProjSheet,
+                srcOffset = IntOffset(col * projCellW, projCellH),
+                srcSize = IntSize(projCellW, projCellH),
+                dstOffset = IntOffset((bx - bSize / 2f).roundToInt(), (by - bSize / 2f).roundToInt()),
+                dstSize = IntSize(bSize, bSize),
+                filterQuality = FilterQuality.Medium
             )
         }
 
@@ -836,49 +880,112 @@ private fun ArcadeCanvas(
             val scaleFactor = if (isOrbit) (0.78 + depth * 0.26) else 1.0
             val spriteAlpha = if (isOrbit) (0.82 + depth * 0.18).toFloat() else 1f
 
-            if (comp.id == "gunner") {
-                val bobAmp = if (isOrbit) 3.0 else 5.0
+            val isDown = !comp.alive || comp.hp <= 0.0
+            val hpRatio = if (comp.maxHp > 0.0) clamp(comp.hp / comp.maxHp, 0.0, 1.0) else 0.0
+            val effectiveAlpha = if (isDown) spriteAlpha * 0.28f else spriteAlpha
+            val labelText = if (isDown) "${comp.name} DOWN ${ceil(comp.respawnCd).toInt()}s" else comp.name
+            val labelColor = if (isDown) {
+                (((spriteAlpha * 255).roundToInt().coerceIn(0, 255)) shl 24) or 0x00FF6666
+            } else {
+                (((spriteAlpha * 255).roundToInt().coerceIn(0, 255)) shl 24) or 0x00FFFFFF
+            }
+            val barColor = when {
+                hpRatio > 0.5 -> AcidLime
+                hpRatio > 0.25 -> BrightViolet
+                else -> SignalRed
+            }
+
+            val spriteSheet = when (comp.id) {
+                "gunner" -> gunnerSheet
+                "bulwark" -> bulwarkSheet
+                else -> null
+            }
+            if (spriteSheet != null) {
+                val bobAmp = if (isDown) 0.0 else if (isOrbit) 3.0 else 5.0
                 val bob = sin(run.t * 4.5 + compIdx * 1.7) * bobAmp
                 val frame = when {
-                    comp.hitFlash > 0.0 -> 4 + (((run.t * 14.0).toInt()) % 2)
-                    comp.fireFlash > 0.0 -> if (comp.fireFlash > 0.09) 3 else 2
-                    else -> ((run.t * 7.0).toInt() + compIdx) % 2
+                    isDown -> 0
+                    comp.id == "bulwark" -> when {
+                        comp.hitFlash > 0.0 -> 4 + (((run.t * 14.0).toInt()) % 2)
+                        comp.shieldTimer > 2.30 -> 2 // activating barrier
+                        comp.shieldTimer > 0.25 -> 3 // activated barrier dome
+                        comp.shieldTimer > 0.0 -> 2  // barrier powering down
+                        else -> ((run.t * 7.0).toInt() + compIdx) % 2
+                    }
+                    else -> when {
+                        comp.hitFlash > 0.0 -> 4 + (((run.t * 14.0).toInt()) % 2)
+                        comp.fireFlash > 0.0 -> if (comp.fireFlash > 0.09) 3 else 2
+                        else -> ((run.t * 7.0).toInt() + compIdx) % 2
+                    }
                 }.coerceIn(0, 5)
-                val gx0 = (frame * gunnerSheet.width) / 6
-                val gx1 = ((frame + 1) * gunnerSheet.width) / 6
-                val droneSize = ls(138.0 * scaleFactor).roundToInt().coerceAtLeast(1)
+                val baseDroneSize = if (comp.id == "bulwark") 148.0 else 138.0
+                val fx0 = (frame * spriteSheet.width) / 6
+                val fx1 = ((frame + 1) * spriteSheet.width) / 6
+                val droneSize = ls(baseDroneSize * scaleFactor).roundToInt().coerceAtLeast(1)
                 val dCx = lx(comp.x)
                 val dCy = ly(comp.y + bob)
                 drawOval(
-                    color = Color.Black.copy(alpha = 0.34f * spriteAlpha),
+                    color = Color.Black.copy(alpha = 0.34f * effectiveAlpha),
                     topLeft = Offset(dCx - ls(34.0 * scaleFactor), ly(comp.y + 44.0 * scaleFactor)),
                     size = Size(ls(68.0 * scaleFactor), ls(18.0 * scaleFactor))
                 )
                 drawImage(
-                    image = gunnerSheet,
-                    srcOffset = IntOffset(gx0, 0),
-                    srcSize = IntSize((gx1 - gx0).coerceAtLeast(1), gunnerSheet.height.coerceAtLeast(1)),
+                    image = spriteSheet,
+                    srcOffset = IntOffset(fx0, 0),
+                    srcSize = IntSize((fx1 - fx0).coerceAtLeast(1), spriteSheet.height.coerceAtLeast(1)),
                     dstOffset = IntOffset((dCx - droneSize / 2f).roundToInt(), (dCy - droneSize / 2f).roundToInt()),
                     dstSize = IntSize(droneSize, droneSize),
-                    alpha = spriteAlpha,
+                    alpha = effectiveAlpha,
                     filterQuality = FilterQuality.Medium
                 )
+                val labelY = comp.y + bob - (baseDroneSize * 0.39) * scaleFactor
                 textPaint.textAlign = Paint.Align.CENTER
                 textPaint.isFakeBoldText = true
                 textPaint.textSize = (9.0 * scaleFactor).toFloat() * s
-                textPaint.color = (((spriteAlpha * 255).roundToInt().coerceIn(0, 255)) shl 24) or 0x00FFFFFF
-                nc.drawText(comp.name, dCx, ly(comp.y + bob - 54.0 * scaleFactor), textPaint)
+                textPaint.color = labelColor
+                nc.drawText(labelText, dCx, ly(labelY), textPaint)
+                if (!isDown) {
+                    val barW = 48.0 * scaleFactor
+                    val barH = 4.5 * scaleFactor
+                    val barTop = ly(labelY + 4.0 * scaleFactor)
+                    drawRect(
+                        color = Color.Black.copy(alpha = 0.7f * spriteAlpha),
+                        topLeft = Offset(dCx - ls(barW / 2.0), barTop),
+                        size = Size(ls(barW), ls(barH))
+                    )
+                    drawRect(
+                        color = barColor.copy(alpha = spriteAlpha),
+                        topLeft = Offset(dCx - ls(barW / 2.0), barTop),
+                        size = Size(ls(barW * hpRatio), ls(barH))
+                    )
+                }
             } else {
                 drawCircle(
-                    color = Color(comp.colorHex).copy(alpha = spriteAlpha),
+                    color = Color(comp.colorHex).copy(alpha = effectiveAlpha),
                     radius = ls(10.0 * scaleFactor),
                     center = Offset(lx(comp.x), ly(comp.y))
                 )
+                val labelY = comp.y - 16.0 * scaleFactor
                 textPaint.textAlign = Paint.Align.CENTER
                 textPaint.isFakeBoldText = false
                 textPaint.textSize = (8.0 * scaleFactor).toFloat() * s
-                textPaint.color = (((spriteAlpha * 255).roundToInt().coerceIn(0, 255)) shl 24) or 0x00FFFFFF
-                nc.drawText(comp.name, lx(comp.x), ly(comp.y - 14.0 * scaleFactor), textPaint)
+                textPaint.color = labelColor
+                nc.drawText(labelText, lx(comp.x), ly(labelY), textPaint)
+                if (!isDown) {
+                    val barW = 30.0 * scaleFactor
+                    val barH = 3.5 * scaleFactor
+                    val barTop = ly(labelY + 3.0 * scaleFactor)
+                    drawRect(
+                        color = Color.Black.copy(alpha = 0.7f * spriteAlpha),
+                        topLeft = Offset(lx(comp.x) - ls(barW / 2.0), barTop),
+                        size = Size(ls(barW), ls(barH))
+                    )
+                    drawRect(
+                        color = barColor.copy(alpha = spriteAlpha),
+                        topLeft = Offset(lx(comp.x) - ls(barW / 2.0), barTop),
+                        size = Size(ls(barW * hpRatio), ls(barH))
+                    )
+                }
             }
         }
 
