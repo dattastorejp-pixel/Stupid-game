@@ -83,8 +83,11 @@ object BridgeSystem {
         }
         MetaSystem.unlockSystem(state, "hero")
         MetaSystem.unlockSystem(state, "world")
+        MetaSystem.unlockSystem(state, "neural")
         if (state.totalKills >= 3) MetaSystem.unlockSystem(state, "squad")
-        if (state.progression.prestige.rebirths >= 1) MetaSystem.unlockSystem(state, "prestige")
+        if (PrestigeSystem.canPrestige(state, "rebirth") || state.progression.prestige.rebirths >= 1) {
+            MetaSystem.unlockSystem(state, "prestige")
+        }
         for (imp in state.hero.implants) {
             imp.wear = clamp(imp.wear + 5.0, 0.0, 100.0)
         }

@@ -42,7 +42,7 @@ fun makeInitialState(variant: String = "normal"): GameState {
     return GameState(
         version = SAVE_VERSION,
         meta = MetaState(
-            godmode = true,
+            godmode = false,
             variant = variant,
             seed = Random.nextInt(1, 1_000_000_000)
         ),

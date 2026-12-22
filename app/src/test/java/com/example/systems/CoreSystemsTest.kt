@@ -454,4 +454,43 @@ class CoreSystemsTest {
         // Spent 105 RAW -> refund 79 RAW -> 45 + 79 = 124 RAW
         assertEquals(124.0, state.idle.resources.raw, 0.000000001)
     }
+
+    @Test
+    fun prestigeCollapseKeepsHeroLevelAndPassivesWhileRebirthResetsThem() {
+        val state = GameState()
+        val bus = EventBus()
+        state.meta.totalRuns = 1
+        state.hero.level = 12
+        state.hero.passives.add("c0")
+        state.progression.prestige.rebirths = 1
+        state.world.ecology.collapsed = true
+
+        val collapseDiff = PrestigeSystem.prestige(state, "collapse", bus)
+        assertNotNull(collapseDiff)
+        assertEquals(12, state.hero.level)
+        assertTrue("c0" in state.hero.passives)
+        assertFalse(state.world.ecology.collapsed)
+
+        val rebirthDiff = PrestigeSystem.prestige(state, "rebirth", bus)
+        assertNotNull(rebirthDiff)
+        assertEquals(1, state.hero.level)
+        assertTrue(state.hero.passives.isEmpty())
+    }
+
+    @Test
+    fun newSaveStartsWithGodmodeOffAndUnlocksAllTabsThroughPlay() {
+        val state = com.example.model.makeInitialState()
+        assertFalse(state.meta.godmode)
+        assertFalse(MetaSystem.isUnlocked(state, "neural"))
+        assertFalse(MetaSystem.isUnlocked(state, "prestige"))
+
+        state.run = RunState(active = true, kills = 3, score = 500)
+        state.hero.level = 10
+        BridgeSystem.endRun(state, victory = true, pools = FxPools())
+
+        assertTrue(MetaSystem.isUnlocked(state, "world"))
+        assertTrue(MetaSystem.isUnlocked(state, "neural"))
+        assertTrue(MetaSystem.isUnlocked(state, "squad"))
+        assertTrue(MetaSystem.isUnlocked(state, "prestige"))
+    }
 }

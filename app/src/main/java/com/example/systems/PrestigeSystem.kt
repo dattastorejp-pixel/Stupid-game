@@ -72,7 +72,9 @@ object PrestigeSystem {
                 gained.add("+500 essence, +50 paragon")
             }
         }
-        resetHeroProgress(state)
+        if (layer != "collapse") {
+            resetHeroProgress(state)
+        }
         state.hero.passivePoints += p.lineage + (p.paragon / 2)
         MetaSystem.addChronicle(state, "Prestige: $layer executed.")
         AudioEngine.bassDrop()

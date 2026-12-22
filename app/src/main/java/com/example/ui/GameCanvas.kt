@@ -323,8 +323,10 @@ private fun VitalBarsStrip(vm: GameViewModel, uiVersion: Long) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val maxHpInt = run.stats.maxHp.roundToInt().coerceAtLeast(1)
+        val hpInt = ceil(run.hp).toInt().coerceIn(0, maxHpInt)
         HudMeterBar(
-            label = "HP ${ceil(run.hp).toInt()}/${run.stats.maxHp.roundToInt()}",
+            label = "HP $hpInt/$maxHpInt",
             fraction = hpFrac,
             fillColor = if (hpFrac < 0.3f) SignalRed else AcidLime,
             modifier = Modifier.weight(1.35f)
@@ -404,8 +406,10 @@ private fun BossHealthBanner(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold
             )
+            val maxHpInt = maxHp.roundToInt().coerceAtLeast(1)
+            val hpInt = ceil(hp).toInt().coerceIn(0, maxHpInt)
             Text(
-                text = "${ceil(hp).toInt()} / ${maxHp.roundToInt()}",
+                text = "$hpInt / $maxHpInt",
                 color = barColor,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold
