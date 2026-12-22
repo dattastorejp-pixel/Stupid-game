@@ -214,7 +214,9 @@ data class CompanionInstance(
     var fireCd: Double = 0.0,
     @Transient var x: Double = 0.0,
     @Transient var y: Double = 0.0,
-    @Transient var hasPos: Boolean = false
+    @Transient var hasPos: Boolean = false,
+    @Transient var fireFlash: Double = 0.0,
+    @Transient var hitFlash: Double = 0.0
 )
 
 @Serializable

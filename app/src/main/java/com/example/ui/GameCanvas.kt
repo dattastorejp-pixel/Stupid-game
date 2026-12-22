@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.engine.clamp
+import com.example.model.CompanionInstance
+import com.example.systems.CompanionsSystem
 import com.example.systems.LOGICAL_H
 import com.example.systems.LOGICAL_W
 import com.example.ui.components.ButtonTone
@@ -455,6 +457,7 @@ private fun ArcadeCanvas(
     }
     val telegraphDash = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f) }
     val heroSheet = ImageBitmap.imageResource(R.drawable.sprite_hero_sheet)
+    val gunnerSheet = ImageBitmap.imageResource(R.drawable.sprite_drone_gunner)
     val latestTopReserve by rememberUpdatedState(topReservePx)
     val latestBottomReserve by rememberUpdatedState(bottomReservePx)
 
@@ -590,7 +593,7 @@ private fun ArcadeCanvas(
             nc.drawText(
                 "Level ${state.hero.level} · ${state.progression.prestige.essence} Essence · ${state.meta.totalRuns} runs",
                 lx(LOGICAL_W / 2.0),
-                ly(400.0),
+                ly(382.0),
                 textPaint
             )
 
@@ -599,13 +602,13 @@ private fun ArcadeCanvas(
             val srcX0 = (idleCol * heroSheet.width) / 6
             val srcX1 = ((idleCol + 1) * heroSheet.width) / 6
             val srcY1 = heroSheet.height / 3
-            val heroSize = ls(92.0).roundToInt().coerceAtLeast(1)
+            val heroSize = ls(276.0).roundToInt().coerceAtLeast(1)
             val heroCx = lx(LOGICAL_W / 2.0)
-            val heroCy = ly(508.0)
+            val heroCy = ly(500.0)
             drawOval(
                 color = Color.Black.copy(alpha = 0.45f),
-                topLeft = Offset(heroCx - ls(22.0), heroCy + ls(26.0)),
-                size = Size(ls(44.0), ls(14.0))
+                topLeft = Offset(heroCx - ls(66.0), heroCy + ls(78.0)),
+                size = Size(ls(132.0), ls(36.0))
             )
             drawImage(
                 image = heroSheet,
@@ -804,16 +807,96 @@ private fun ArcadeCanvas(
             )
         }
 
-        // Active companions
-        for (uidStr in state.companions.active) {
-            val comp = state.companions.roster.find { it.uid == uidStr } ?: continue
-            if (!comp.hasPos) continue
-            drawCircle(Color(comp.colorHex), radius = ls(10.0), center = Offset(lx(comp.x), ly(comp.y)))
-            textPaint.textAlign = Paint.Align.CENTER
-            textPaint.isFakeBoldText = false
-            textPaint.textSize = 8f * s
-            textPaint.color = 0xFFFFFFFF.toInt()
-            nc.drawText(comp.name, lx(comp.x), ly(comp.y - 14.0), textPaint)
+        // Active companions depth-sorted around hero so Orbit actually wraps behind & in front
+        val isOrbit = state.companions.formation == "orbit"
+        val orbitCenterY = CompanionsSystem.ORBIT_CENTER_Y
+        val orbitRx = CompanionsSystem.ORBIT_RADIUS_X
+        val orbitRy = CompanionsSystem.ORBIT_RADIUS_Y
+        val heroLogicalCy = CompanionsSystem.HERO_DRAW_CENTER_Y
+        val heroCx = lx(run.heroX)
+        val heroCy = ly(heroLogicalCy)
+
+        val positionedCompanions = state.companions.active
+            .mapIndexedNotNull { idx, uidStr ->
+                val c = state.companions.roster.find { it.uid == uidStr } ?: return@mapIndexedNotNull null
+                if (!c.hasPos) return@mapIndexedNotNull null
+                idx to c
+            }
+            .sortedBy { it.second.y }
+
+        val backCompanions = positionedCompanions.filter { it.second.y < orbitCenterY }
+        val frontCompanions = positionedCompanions.filter { it.second.y >= orbitCenterY }
+
+        fun drawCompanion(compIdx: Int, comp: CompanionInstance) {
+            val depth = if (isOrbit) {
+                clamp((comp.y - (orbitCenterY - orbitRy)) / (orbitRy * 2.0), 0.0, 1.0)
+            } else {
+                0.75
+            }
+            val scaleFactor = if (isOrbit) (0.78 + depth * 0.26) else 1.0
+            val spriteAlpha = if (isOrbit) (0.82 + depth * 0.18).toFloat() else 1f
+
+            if (comp.id == "gunner") {
+                val bobAmp = if (isOrbit) 3.0 else 5.0
+                val bob = sin(run.t * 4.5 + compIdx * 1.7) * bobAmp
+                val frame = when {
+                    comp.hitFlash > 0.0 -> 4 + (((run.t * 14.0).toInt()) % 2)
+                    comp.fireFlash > 0.0 -> if (comp.fireFlash > 0.09) 3 else 2
+                    else -> ((run.t * 7.0).toInt() + compIdx) % 2
+                }.coerceIn(0, 5)
+                val gx0 = (frame * gunnerSheet.width) / 6
+                val gx1 = ((frame + 1) * gunnerSheet.width) / 6
+                val droneSize = ls(138.0 * scaleFactor).roundToInt().coerceAtLeast(1)
+                val dCx = lx(comp.x)
+                val dCy = ly(comp.y + bob)
+                drawOval(
+                    color = Color.Black.copy(alpha = 0.34f * spriteAlpha),
+                    topLeft = Offset(dCx - ls(34.0 * scaleFactor), ly(comp.y + 44.0 * scaleFactor)),
+                    size = Size(ls(68.0 * scaleFactor), ls(18.0 * scaleFactor))
+                )
+                drawImage(
+                    image = gunnerSheet,
+                    srcOffset = IntOffset(gx0, 0),
+                    srcSize = IntSize((gx1 - gx0).coerceAtLeast(1), gunnerSheet.height.coerceAtLeast(1)),
+                    dstOffset = IntOffset((dCx - droneSize / 2f).roundToInt(), (dCy - droneSize / 2f).roundToInt()),
+                    dstSize = IntSize(droneSize, droneSize),
+                    alpha = spriteAlpha,
+                    filterQuality = FilterQuality.Medium
+                )
+                textPaint.textAlign = Paint.Align.CENTER
+                textPaint.isFakeBoldText = true
+                textPaint.textSize = (9.0 * scaleFactor).toFloat() * s
+                textPaint.color = (((spriteAlpha * 255).roundToInt().coerceIn(0, 255)) shl 24) or 0x00FFFFFF
+                nc.drawText(comp.name, dCx, ly(comp.y + bob - 54.0 * scaleFactor), textPaint)
+            } else {
+                drawCircle(
+                    color = Color(comp.colorHex).copy(alpha = spriteAlpha),
+                    radius = ls(10.0 * scaleFactor),
+                    center = Offset(lx(comp.x), ly(comp.y))
+                )
+                textPaint.textAlign = Paint.Align.CENTER
+                textPaint.isFakeBoldText = false
+                textPaint.textSize = (8.0 * scaleFactor).toFloat() * s
+                textPaint.color = (((spriteAlpha * 255).roundToInt().coerceIn(0, 255)) shl 24) or 0x00FFFFFF
+                nc.drawText(comp.name, lx(comp.x), ly(comp.y - 14.0 * scaleFactor), textPaint)
+            }
+        }
+
+        // Back half of orbit ring (behind hero)
+        if (isOrbit && positionedCompanions.isNotEmpty()) {
+            drawArc(
+                color = ElectricCyan.copy(alpha = 0.22f),
+                startAngle = 180f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(lx(run.heroX - orbitRx), ly(orbitCenterY - orbitRy)),
+                size = Size(ls(orbitRx * 2.0), ls(orbitRy * 2.0)),
+                style = Stroke(width = 1.6f * s, pathEffect = telegraphDash)
+            )
+        }
+
+        for ((compIdx, comp) in backCompanions) {
+            drawCompanion(compIdx, comp)
         }
 
         // Hero sprite (6x3 sheet: row 0 = run, row 1 = run+fire, row 2 = hit flash)
@@ -833,14 +916,12 @@ private fun ArcadeCanvas(
         val srcX1 = ((spriteCol + 1) * heroSheet.width) / 6
         val srcY0 = (spriteRow * heroSheet.height) / 3
         val srcY1 = ((spriteRow + 1) * heroSheet.height) / 3
-        val heroDrawSize = ls(92.0).roundToInt().coerceAtLeast(1)
-        val heroCx = lx(run.heroX)
-        val heroCy = ly(516.0)
+        val heroDrawSize = ls(276.0).roundToInt().coerceAtLeast(1)
 
         drawOval(
             color = Color.Black.copy(alpha = 0.45f),
-            topLeft = Offset(heroCx - ls(22.0), heroCy + ls(26.0)),
-            size = Size(ls(44.0), ls(14.0))
+            topLeft = Offset(heroCx - ls(66.0), heroCy + ls(78.0)),
+            size = Size(ls(132.0), ls(36.0))
         )
         drawImage(
             image = heroSheet,
@@ -853,10 +934,27 @@ private fun ArcadeCanvas(
         if (pools.muzzleFlash > 0.0) {
             val ma = clamp(pools.muzzleFlash / 0.08, 0.0, 1.0).toFloat()
             drawCircle(
-                color = AcidLime.copy(alpha = ma * 0.45f),
-                radius = ls(12.0 * ma + 4.0),
-                center = Offset(lx(run.heroX + 18.0), ly(486.0))
+                color = AcidLime.copy(alpha = ma * 0.40f),
+                radius = ls(22.0 * ma + 7.0),
+                center = Offset(lx(run.heroX + 50.0), ly(416.0))
             )
+        }
+
+        // Front half of orbit ring (in front of hero)
+        if (isOrbit && positionedCompanions.isNotEmpty()) {
+            drawArc(
+                color = ElectricCyan.copy(alpha = 0.30f),
+                startAngle = 0f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(lx(run.heroX - orbitRx), ly(orbitCenterY - orbitRy)),
+                size = Size(ls(orbitRx * 2.0), ls(orbitRy * 2.0)),
+                style = Stroke(width = 1.8f * s, pathEffect = telegraphDash)
+            )
+        }
+
+        for ((compIdx, comp) in frontCompanions) {
+            drawCompanion(compIdx, comp)
         }
 
         // Particles

@@ -10,6 +10,7 @@ import com.example.model.COMPANION_TEMPLATES
 import com.example.model.CompanionInstance
 import com.example.model.GameState
 import com.example.model.GhostEcho
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
@@ -18,6 +19,11 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 object CompanionsSystem {
+    const val HERO_DRAW_CENTER_Y = 496.0
+    const val ORBIT_CENTER_Y = 486.0
+    const val ORBIT_RADIUS_X = 136.0
+    const val ORBIT_RADIUS_Y = 36.0
+
     fun recruitCompanion(state: GameState, templateId: String): CompanionInstance? {
         val t = COMPANION_TEMPLATES.find { it.id == templateId } ?: return null
         val c = CompanionInstance(
@@ -54,23 +60,32 @@ object CompanionsSystem {
         }
         if (run == null || !run.active) return
 
+        val activeRoster = comp.active.mapNotNull { uidStr -> comp.roster.find { it.uid == uidStr } }
+        val activeCount = activeRoster.size.coerceAtLeast(1)
         var idx = 0
-        for (uidStr in comp.active) {
-            val c = comp.roster.find { it.uid == uidStr } ?: continue
-            var ox = 0.0
-            var oy = 0.0
+        for (c in activeRoster) {
             when (comp.formation) {
-                "vwedge" -> { ox = (idx - 1) * 55.0; oy = -60.0 }
-                "broadside" -> { ox = (idx - 1) * 90.0; oy = -30.0 }
+                "vwedge" -> {
+                    c.x = run.heroX + (idx - 1) * 55.0
+                    c.y = 500.0 - 60.0
+                }
+                "broadside" -> {
+                    c.x = run.heroX + (idx - 1) * 90.0
+                    c.y = 500.0 - 30.0
+                }
                 "orbit" -> {
-                    val a = run.t * 1.5 + idx * 2.1
-                    ox = cos(a) * 80.0
-                    oy = sin(a) * 40.0 - 40.0
+                    val a = run.t * 1.8 + idx * (2.0 * PI / activeCount)
+                    c.x = run.heroX + cos(a) * ORBIT_RADIUS_X
+                    c.y = ORBIT_CENTER_Y + sin(a) * ORBIT_RADIUS_Y
+                }
+                else -> {
+                    c.x = run.heroX
+                    c.y = 500.0
                 }
             }
-            c.x = run.heroX + ox
-            c.y = 500.0 + oy
             c.hasPos = true
+            if (c.fireFlash > 0.0) c.fireFlash = (c.fireFlash - dt).coerceAtLeast(0.0)
+            if (c.hitFlash > 0.0) c.hitFlash = (c.hitFlash - dt).coerceAtLeast(0.0)
             idx++
 
             if (c.ai == "Defensive") {
@@ -119,6 +134,7 @@ object CompanionsSystem {
                             if (killed && c.ai == "Scavenge") {
                                 state.idle.resources.raw += max(1.0, nearest.xp * 0.25)
                             }
+                            c.fireFlash = 0.18
                             c.fireCd = (if (c.rate > 0) c.rate else 1.0) * (1.0 - comp.syncRate * 0.003)
                         } else {
                             c.fireCd = 0.5
