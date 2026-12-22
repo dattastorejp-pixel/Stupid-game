@@ -493,4 +493,60 @@ class CoreSystemsTest {
         assertTrue(MetaSystem.isUnlocked(state, "squad"))
         assertTrue(MetaSystem.isUnlocked(state, "prestige"))
     }
+
+    @Test
+    fun medicHealsOtherDronesWithDomeVfxAndSpeedsDownedReboot() {
+        val state = GameState(run = RunState(active = true))
+        val pools = FxPools()
+        val bus = EventBus()
+        state.idle.resources.raw = 200.0
+        state.run!!.hp = state.run!!.stats.maxHp
+
+        val medic = CompanionsSystem.recruitCompanion(state, "medic")!!
+        val gunner = CompanionsSystem.recruitCompanion(state, "gunner")!!
+        val bulwark = CompanionsSystem.recruitCompanion(state, "bulwark")!!
+        state.companions.active.addAll(listOf(medic.uid, gunner.uid, bulwark.uid))
+
+        // Injure gunner and down bulwark
+        gunner.hp = 40.0
+        bulwark.alive = false
+        bulwark.hp = 0.0
+        bulwark.respawnCd = 10.0
+        medic.fireCd = 0.0
+
+        CompanionsSystem.tickCompanions(state, 0.5, pools, bus)
+
+        assertTrue("Medic should heal injured ally drone", gunner.hp > 40.0)
+        assertTrue("Medic should spawn heal_drone dome on injured ally",
+            pools.bursts.items.any { it.active && it.kind == "heal_drone" && it.targetUid == gunner.uid }
+        )
+        assertTrue("Medic should speed up downed ally reboot", bulwark.respawnCd < 9.5)
+    }
+
+    @Test
+    fun scoutFiresPooledScoutDartProjectiles() {
+        val state = GameState(run = RunState(active = true))
+        val pools = FxPools()
+        val bus = EventBus()
+        state.idle.resources.raw = 100.0
+
+        val scout = CompanionsSystem.recruitCompanion(state, "scout")!!
+        state.companions.active.add(scout.uid)
+        scout.fireCd = 0.0
+
+        val enemy = pools.enemies.acquire()!!
+        enemy.x = 480.0
+        enemy.y = 220.0
+        enemy.hp = 100.0
+        enemy.maxHp = 100.0
+        enemy.dead = false
+
+        CompanionsSystem.tickCompanions(state, 0.05, pools, bus)
+
+        assertTrue(
+            "Scout should fire a scout sprite projectile",
+            pools.projectiles.items.any { it.active && it.spriteKind == "scout" && it.owner == "player" }
+        )
+        assertTrue("Scout should trigger lock-on/ping fireFlash", scout.fireFlash > 0.24)
+    }
 }

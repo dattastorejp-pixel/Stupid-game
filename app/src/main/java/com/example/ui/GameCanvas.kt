@@ -466,7 +466,11 @@ private fun ArcadeCanvas(
     val heroSheet = ImageBitmap.imageResource(R.drawable.sprite_hero_sheet)
     val gunnerSheet = ImageBitmap.imageResource(R.drawable.sprite_drone_gunner)
     val bulwarkSheet = ImageBitmap.imageResource(R.drawable.sprite_drone_bulwark)
+    val medicSheet = ImageBitmap.imageResource(R.drawable.sprite_drone_medic)
+    val scoutSheet = ImageBitmap.imageResource(R.drawable.sprite_drone_scout)
+    val healFxSheet = ImageBitmap.imageResource(R.drawable.sprite_fx_heal)
     val gunnerProjSheet = ImageBitmap.imageResource(R.drawable.sprite_proj_gunner)
+    val scoutProjSheet = ImageBitmap.imageResource(R.drawable.sprite_proj_scout)
     val latestTopReserve by rememberUpdatedState(topReservePx)
     val latestBottomReserve by rememberUpdatedState(bottomReservePx)
 
@@ -525,8 +529,6 @@ private fun ArcadeCanvas(
         @Suppress("UNUSED_VARIABLE")
         val frame = renderTick
 
-        drawRect(VoidBlack)
-
         val cw = size.width
         val ch = size.height
         val s = min(cw / LOGICAL_W.toFloat(), ch / LOGICAL_H.toFloat())
@@ -542,41 +544,112 @@ private fun ArcadeCanvas(
         fun ly(v: Double) = oy + v.toFloat() * s
         fun ls(v: Double) = v.toFloat() * s
 
+        // Full-viewport Bio-Void gradient (eliminates the empty black top gap on portrait phones)
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(DeepSpace, VoidBlack),
-                startY = oy,
-                endY = oy + LOGICAL_H.toFloat() * s
+                colorStops = arrayOf(
+                    0.0f to Color(0xFF0A0618),
+                    0.42f to DeepSpace,
+                    0.82f to Color(0xFF06040D),
+                    1.0f to VoidBlack
+                ),
+                startY = 0f,
+                endY = ch
             ),
-            topLeft = Offset(ox, oy),
-            size = Size(LOGICAL_W.toFloat() * s, LOGICAL_H.toFloat() * s)
+            topLeft = Offset.Zero,
+            size = Size(cw, ch)
+        )
+
+        // Subtle atmospheric horizon glow behind the upper corridor (quiet so bullets pop)
+        val horizonY = (oyBase * 0.6f).coerceAtLeast(ch * 0.14f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0x289D4EDD), Color(0x0F00E5FF), Color.Transparent),
+                center = Offset(cw * 0.5f, horizonY),
+                radius = maxOf(cw, ch) * 0.55f
+            ),
+            radius = maxOf(cw, ch) * 0.55f,
+            center = Offset(cw * 0.5f, horizonY)
         )
 
         val state = vm.state
         val run = state.run
-        val scroll = if (run != null && run.active) (run.distance % 80.0) else ((System.currentTimeMillis() / 20.0) % 80.0)
+        val dist = if (run != null && run.active) run.distance else (System.currentTimeMillis() / 20.0)
+        val scroll = dist % 80.0
 
-        var gy = -80.0 + scroll
-        while (gy < LOGICAL_H) {
-            if (gy >= 0.0) {
-                drawLine(
-                    color = Color(0x249D4EDD),
-                    start = Offset(lx(0.0), ly(gy)),
-                    end = Offset(lx(LOGICAL_W), ly(gy)),
-                    strokeWidth = 1f
-                )
+        // Quiet two-layer parallax drifting void motes spanning the entire screen
+        val slowScroll = (dist * 0.22).toFloat()
+        val fastScroll = (dist * 0.52).toFloat()
+        for (i in 0 until 26) {
+            val isFast = i % 3 == 0
+            val px = ((i * 197 + 43) % 1000) / 1000f * cw
+            val seedY = ((i * 353 + 119) % 1000) / 1000f
+            val py = ((seedY * ch) + (if (isFast) fastScroll else slowScroll) * s) % ch
+            val depthAlpha = (0.10f + 0.18f * (py / ch.coerceAtLeast(1f))) * (if (isFast) 1.0f else 0.65f)
+            val moteColor = when (i % 5) {
+                0 -> NeonCyan
+                1 -> AcidLime
+                else -> BrightViolet
             }
-            gy += 80.0
+            drawCircle(
+                color = moteColor.copy(alpha = depthAlpha),
+                radius = (if (isFast) 1.7f else 1.1f) * s.coerceAtLeast(0.6f),
+                center = Offset(px, py)
+            )
         }
+
+        // Seamless vertical lane rails from top of viewport to bottom
         var gx = 120.0
         while (gx < LOGICAL_W) {
+            val rx = lx(gx)
             drawLine(
-                color = Color(0x1AB8FF3B),
-                start = Offset(lx(gx), ly(0.0)),
-                end = Offset(lx(gx), ly(LOGICAL_H)),
+                brush = Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0x05B8FF3B),
+                        ((oyBase / ch.coerceAtLeast(1f)).coerceIn(0.05f, 0.85f)) to Color(0x1AB8FF3B),
+                        1.0f to Color(0x12B8FF3B)
+                    ),
+                    startY = 0f,
+                    endY = ch
+                ),
+                start = Offset(rx, 0f),
+                end = Offset(rx, ch),
                 strokeWidth = 1f
             )
             gx += 120.0
+        }
+
+        // Seamless scrolling horizontal corridor lines aligned with playfield coordinates
+        val stepPx = (80.0f * s).coerceAtLeast(16f)
+        val firstGy = oy - ceil((oy / stepPx).toDouble()).toFloat() * stepPx + (scroll.toFloat() * s) - stepPx
+        var gyPx = firstGy
+        while (gyPx < ch + stepPx) {
+            if (gyPx >= -2f) {
+                // Keep arena lines crisp and soften distant lines above the arena entry
+                val distFade = if (gyPx < oyBase) {
+                    (0.32f + 0.68f * (gyPx / oyBase.coerceAtLeast(1f)).coerceIn(0f, 1f))
+                } else {
+                    1f
+                }
+                drawLine(
+                    color = Color(0x289D4EDD).copy(alpha = 0.16f * distFade),
+                    start = Offset(0f, gyPx),
+                    end = Offset(cw, gyPx),
+                    strokeWidth = 1f
+                )
+            }
+            gyPx += stepPx
+        }
+
+        // Subtle horizon entry line showing where the active combat arena begins on tall screens
+        if (oyBase > 28f * s) {
+            drawLine(
+                color = BrightViolet.copy(alpha = 0.22f),
+                start = Offset(lx(0.0), ly(0.0)),
+                end = Offset(lx(LOGICAL_W), ly(0.0)),
+                strokeWidth = 1.2f * s,
+                pathEffect = telegraphDash
+            )
         }
 
         val nc = drawContext.canvas.nativeCanvas
@@ -630,10 +703,11 @@ private fun ArcadeCanvas(
             return@Canvas
         }
 
+        // Full-viewport weather tint so atmosphere extends cleanly past the top edge
         when (run.weather) {
-            "acid" -> drawRect(Color(0x0D50B43C), Offset(ox, oy), Size(LOGICAL_W.toFloat() * s, LOGICAL_H.toFloat() * s))
-            "emp" -> drawRect(Color(0x0D5078FF), Offset(ox, oy), Size(LOGICAL_W.toFloat() * s, LOGICAL_H.toFloat() * s))
-            "blackout" -> drawRect(Color(0x0AFF3C3C), Offset(ox, oy), Size(LOGICAL_W.toFloat() * s, LOGICAL_H.toFloat() * s))
+            "acid" -> drawRect(Color(0x0D50B43C), Offset.Zero, Size(cw, ch))
+            "emp" -> drawRect(Color(0x0D5078FF), Offset.Zero, Size(cw, ch))
+            "blackout" -> drawRect(Color(0x0AFF3C3C), Offset.Zero, Size(cw, ch))
         }
 
         // Gates
@@ -806,20 +880,26 @@ private fun ArcadeCanvas(
         // Projectiles
         val projCellW = (gunnerProjSheet.width / 6).coerceAtLeast(1)
         val projCellH = (gunnerProjSheet.height / 2).coerceAtLeast(1)
+        val scoutProjCellW = (scoutProjSheet.width / 6).coerceAtLeast(1)
+        val scoutProjCellH = (scoutProjSheet.height / 2).coerceAtLeast(1)
         for (p in pools.projectiles.items) {
             if (!p.active) continue
-            if (p.spriteKind == "gunner") {
+            if (p.spriteKind == "gunner" || p.spriteKind == "scout") {
+                val isScout = p.spriteKind == "scout"
+                val sheet = if (isScout) scoutProjSheet else gunnerProjSheet
+                val cwCell = if (isScout) scoutProjCellW else projCellW
+                val chCell = if (isScout) scoutProjCellH else projCellH
                 val px = lx(p.x)
                 val py = ly(p.y)
-                val drawSz = ls(46.0).roundToInt().coerceAtLeast(1)
+                val drawSz = ls(if (isScout) 52.0 else 46.0).roundToInt().coerceAtLeast(1)
                 val angleDeg = ((atan2(p.vy, p.vx) + PI / 2.0) * (180.0 / PI)).toFloat()
                 withTransform({
                     rotate(degrees = angleDeg, pivot = Offset(px, py))
                 }) {
                     drawImage(
-                        image = gunnerProjSheet,
-                        srcOffset = IntOffset(2 * projCellW, 0),
-                        srcSize = IntSize(projCellW, projCellH),
+                        image = sheet,
+                        srcOffset = IntOffset(2 * cwCell, 0),
+                        srcSize = IntSize(cwCell, chCell),
                         dstOffset = IntOffset((px - drawSz / 2f).roundToInt(), (py - drawSz / 2f).roundToInt()),
                         dstSize = IntSize(drawSz, drawSz),
                         filterQuality = FilterQuality.Medium
@@ -837,18 +917,22 @@ private fun ArcadeCanvas(
             }
         }
 
-        // Sprite impact bursts (6-frame violet voxel explosion on row 1)
+        // Sprite impact bursts (6-frame violet or yellow-cyan voxel explosion on row 1; heal domes drawn over hero/drone layer below)
         for (b in pools.bursts.items) {
-            if (!b.active) continue
+            if (!b.active || b.kind == "heal_hero" || b.kind == "heal_drone" || b.kind == "heal") continue
+            val isScoutBurst = b.kind == "scout_hit"
+            val sheet = if (isScoutBurst) scoutProjSheet else gunnerProjSheet
+            val cwCell = if (isScoutBurst) scoutProjCellW else projCellW
+            val chCell = if (isScoutBurst) scoutProjCellH else projCellH
             val progress = clamp(1.0 - b.life / b.maxLife.coerceAtLeast(0.01), 0.0, 0.999)
             val col = (progress * 6.0).toInt().coerceIn(0, 5)
             val bx = lx(b.x)
             val by = ly(b.y)
             val bSize = ls(b.size).roundToInt().coerceAtLeast(1)
             drawImage(
-                image = gunnerProjSheet,
-                srcOffset = IntOffset(col * projCellW, projCellH),
-                srcSize = IntSize(projCellW, projCellH),
+                image = sheet,
+                srcOffset = IntOffset(col * cwCell, chCell),
+                srcSize = IntSize(cwCell, chCell),
                 dstOffset = IntOffset((bx - bSize / 2f).roundToInt(), (by - bSize / 2f).roundToInt()),
                 dstSize = IntSize(bSize, bSize),
                 filterQuality = FilterQuality.Medium
@@ -902,6 +986,8 @@ private fun ArcadeCanvas(
             val spriteSheet = when (comp.id) {
                 "gunner" -> gunnerSheet
                 "bulwark" -> bulwarkSheet
+                "medic" -> medicSheet
+                "scout" -> scoutSheet
                 else -> null
             }
             if (spriteSheet != null) {
@@ -916,13 +1002,31 @@ private fun ArcadeCanvas(
                         comp.shieldTimer > 0.0 -> 2  // barrier powering down
                         else -> ((run.t * 7.0).toInt() + compIdx) % 2
                     }
+                    comp.id == "medic" -> when {
+                        comp.hitFlash > 0.0 -> 4 + (((run.t * 14.0).toInt()) % 2)
+                        comp.fireFlash > 0.85 -> 2 // activating heal halo
+                        comp.fireFlash > 0.22 -> 3 // full heal aura pulse
+                        comp.fireFlash > 0.0 -> 2  // heal aura fading
+                        else -> ((run.t * 7.0).toInt() + compIdx) % 2
+                    }
+                    comp.id == "scout" -> when {
+                        comp.hitFlash > 0.0 -> 4 + (((run.t * 14.0).toInt()) % 2)
+                        comp.fireFlash > 0.24 -> 2 // lock-on sensor arc flare
+                        comp.fireFlash > 0.0 -> 3  // active radar crosshair ping
+                        else -> ((run.t * 7.0).toInt() + compIdx) % 2
+                    }
                     else -> when {
                         comp.hitFlash > 0.0 -> 4 + (((run.t * 14.0).toInt()) % 2)
                         comp.fireFlash > 0.0 -> if (comp.fireFlash > 0.09) 3 else 2
                         else -> ((run.t * 7.0).toInt() + compIdx) % 2
                     }
                 }.coerceIn(0, 5)
-                val baseDroneSize = if (comp.id == "bulwark") 148.0 else 138.0
+                val baseDroneSize = when (comp.id) {
+                    "bulwark" -> 148.0
+                    "medic" -> 144.0
+                    "scout" -> 142.0
+                    else -> 138.0
+                }
                 val fx0 = (frame * spriteSheet.width) / 6
                 val fx1 = ((frame + 1) * spriteSheet.width) / 6
                 val droneSize = ls(baseDroneSize * scaleFactor).roundToInt().coerceAtLeast(1)
@@ -1051,6 +1155,27 @@ private fun ArcadeCanvas(
             )
         }
 
+        // Translucent 6-frame healing dome VFX layered over the hero so it visibly wraps them
+        val healCellW = (healFxSheet.width / 6).coerceAtLeast(1)
+        val healCellH = healFxSheet.height.coerceAtLeast(1)
+        for (b in pools.bursts.items) {
+            if (!b.active || (b.kind != "heal_hero" && b.kind != "heal")) continue
+            val progress = clamp(1.0 - b.life / b.maxLife.coerceAtLeast(0.01), 0.0, 0.999)
+            val col = (progress * 6.0).toInt().coerceIn(0, 5)
+            val bx = if (b.kind == "heal_hero") heroCx else lx(b.x)
+            val by = if (b.kind == "heal_hero") heroCy else ly(b.y)
+            val bSize = ls(b.size).roundToInt().coerceAtLeast(1)
+            drawImage(
+                image = healFxSheet,
+                srcOffset = IntOffset(col * healCellW, 0),
+                srcSize = IntSize(healCellW, healCellH),
+                dstOffset = IntOffset((bx - bSize / 2f).roundToInt(), (by - bSize / 2f).roundToInt()),
+                dstSize = IntSize(bSize, bSize),
+                alpha = 0.88f,
+                filterQuality = FilterQuality.Medium
+            )
+        }
+
         // Front half of orbit ring (in front of hero)
         if (isOrbit && positionedCompanions.isNotEmpty()) {
             drawArc(
@@ -1066,6 +1191,34 @@ private fun ArcadeCanvas(
 
         for ((compIdx, comp) in frontCompanions) {
             drawCompanion(compIdx, comp)
+        }
+
+        // Drone-tracked healing domes drawn over active drones so they visibly wrap moving allies
+        for (b in pools.bursts.items) {
+            if (!b.active || b.kind != "heal_drone") continue
+            val target = state.companions.roster.find { it.uid == b.targetUid }
+            val progress = clamp(1.0 - b.life / b.maxLife.coerceAtLeast(0.01), 0.0, 0.999)
+            val col = (progress * 6.0).toInt().coerceIn(0, 5)
+            val tx = if (target != null && target.hasPos) target.x else b.x
+            val ty = if (target != null && target.hasPos) target.y else b.y
+            val depth = if (isOrbit && target != null && target.hasPos) {
+                clamp((ty - (orbitCenterY - orbitRy)) / (orbitRy * 2.0), 0.0, 1.0)
+            } else {
+                0.75
+            }
+            val scaleFactor = if (isOrbit && target != null && target.hasPos) (0.78 + depth * 0.26) else 1.0
+            val bSize = ls(b.size * scaleFactor).roundToInt().coerceAtLeast(1)
+            val bx = lx(tx)
+            val by = ly(ty)
+            drawImage(
+                image = healFxSheet,
+                srcOffset = IntOffset(col * healCellW, 0),
+                srcSize = IntSize(healCellW, healCellH),
+                dstOffset = IntOffset((bx - bSize / 2f).roundToInt(), (by - bSize / 2f).roundToInt()),
+                dstSize = IntSize(bSize, bSize),
+                alpha = 0.88f,
+                filterQuality = FilterQuality.Medium
+            )
         }
 
         // Particles

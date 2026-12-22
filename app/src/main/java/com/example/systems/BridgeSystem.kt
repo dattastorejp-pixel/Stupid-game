@@ -495,8 +495,9 @@ object BridgeSystem {
                             val scavMult = 1.0 + DroneTreeSystem.computeModifiers(state).scavengeBonusMult
                             state.idle.resources.raw += max(1.0, e.xp * 0.25 * scavMult)
                         }
-                        if (p.spriteKind == "gunner") {
-                            pools.spawnBurst(p.x, p.y, size = 76.0, life = 0.32, kind = "gunner_hit")
+                        when (p.spriteKind) {
+                            "gunner" -> pools.spawnBurst(p.x, p.y, size = 76.0, life = 0.32, kind = "gunner_hit")
+                            "scout" -> pools.spawnBurst(p.x, p.y, size = 78.0, life = 0.32, kind = "scout_hit")
                         }
                         if (p.aoe > 0.0) {
                             for (o in pools.enemies.items) {
@@ -542,10 +543,10 @@ object BridgeSystem {
                     if (!g.active || g.decrypted) continue
                     if (abs(p.x - g.x) < g.w / 2.0 && abs(p.y - g.y) < g.h / 2.0) {
                         g.hp -= p.dmg
-                        if (p.spriteKind == "gunner") {
-                            pools.spawnBurst(p.x, p.y, size = 60.0, life = 0.28, kind = "gunner_hit")
-                        } else {
-                            pools.spawnParticles(p.x, p.y, 0xFFFFCC66L, 3)
+                        when (p.spriteKind) {
+                            "gunner" -> pools.spawnBurst(p.x, p.y, size = 60.0, life = 0.28, kind = "gunner_hit")
+                            "scout" -> pools.spawnBurst(p.x, p.y, size = 62.0, life = 0.28, kind = "scout_hit")
+                            else -> pools.spawnParticles(p.x, p.y, 0xFFFFCC66L, 3)
                         }
                         if (g.hp <= 0.0) {
                             g.decrypted = true

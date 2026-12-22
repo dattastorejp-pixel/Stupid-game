@@ -172,6 +172,7 @@ class SpriteBurst : Poolable {
     var maxLife: Double = 0.30
     var size: Double = 72.0
     var kind: String = "gunner_hit"
+    var targetUid: String = ""
 }
 
 class FxPools {
@@ -273,7 +274,8 @@ class FxPools {
         y: Double,
         size: Double = 72.0,
         life: Double = 0.30,
-        kind: String = "gunner_hit"
+        kind: String = "gunner_hit",
+        targetUid: String = ""
     ) {
         val b = bursts.acquire() ?: return
         b.x = x
@@ -282,6 +284,7 @@ class FxPools {
         b.life = life
         b.maxLife = life
         b.kind = kind
+        b.targetUid = targetUid
     }
 
     fun tickFx(dt: Double) {

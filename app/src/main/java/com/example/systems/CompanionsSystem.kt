@@ -144,11 +144,19 @@ object CompanionsSystem {
             if (c.role == "Tank") {
                 c.shieldTimer = 2.6
                 c.fireCd = 4.6
+            } else if (c.id == "medic") {
+                c.fireFlash = 1.05
+                c.fireCd = 3.2
             }
         }
         AudioEngine.fanfare()
         state.run?.let {
             pools.spawnShockwave(it.heroX, 500.0, 170.0, 0xFFC77DFFL, 3.5, 0.42)
+            pools.spawnBurst(it.heroX, HERO_DRAW_CENTER_Y, size = 250.0, life = 0.92, kind = "heal_hero")
+            for (uidStr in comp.active) {
+                val ally = comp.roster.find { r -> r.uid == uidStr } ?: continue
+                pools.spawnBurst(ally.x, ally.y, size = 152.0, life = 0.88, kind = "heal_drone", targetUid = ally.uid)
+            }
             pools.spawnCallout(it.heroX, 440.0, "SQUAD OVERCHARGED!", 0xFFC77DFFL, 1.45)
         }
         return true
@@ -305,10 +313,58 @@ object CompanionsSystem {
                 }
                 "Support" -> {
                     val healAmt = (if (c.heal > 0) c.heal else 1.0) * 0.2 * (1.0 + mods.healMult)
+                    val heroWasInjured = run.hp < run.stats.maxHp - 0.5
                     run.hp = min(run.stats.maxHp, run.hp + dt * healAmt)
+                    val injuredAllies = mutableListOf<CompanionInstance>()
+                    var downedAllyCount = 0
                     for (ally in activeRoster) {
-                        if (ally.uid != c.uid && ally.alive) {
-                            ally.hp = min(ally.maxHp, ally.hp + dt * (healAmt * 1.4))
+                        if (ally.uid == c.uid) continue
+                        if (ally.alive) {
+                            if (ally.hp < ally.maxHp - 0.5) {
+                                injuredAllies += ally
+                                ally.hp = min(ally.maxHp, ally.hp + dt * (healAmt * 1.6))
+                            }
+                        } else {
+                            downedAllyCount++
+                            ally.respawnCd = (ally.respawnCd - dt * 0.4).coerceAtLeast(0.0)
+                        }
+                    }
+                    val selfInjured = c.hp < c.maxHp - 0.5
+                    if (selfInjured) {
+                        c.hp = min(c.maxHp, c.hp + dt * (healAmt * 0.6))
+                    }
+                    c.fireCd -= dt
+                    if (c.fireCd <= 0.0 && (heroWasInjured || injuredAllies.isNotEmpty() || selfInjured || downedAllyCount > 0)) {
+                        c.fireFlash = 1.05
+                        val urgent = run.hp < run.stats.maxHp * 0.75 || injuredAllies.any { it.hp < it.maxHp * 0.65 }
+                        c.fireCd = if (urgent) 2.4 else 3.2
+                        val pulseHeal = (if (c.heal > 0) c.heal else 1.0) * 1.35 * (1.0 + mods.healMult)
+                        if (heroWasInjured) {
+                            val before = run.hp
+                            run.hp = min(run.stats.maxHp, run.hp + pulseHeal)
+                            val gained = (run.hp - before).toInt()
+                            pools.spawnBurst(run.heroX, HERO_DRAW_CENTER_Y, size = 240.0, life = 0.90, kind = "heal_hero")
+                            if (gained > 0) {
+                                pools.spawnDamageNumber(run.heroX, HERO_DRAW_CENTER_Y - 58.0, "+$gained", 0xFF66FFFFL, 1.0)
+                            }
+                        }
+                        for (ally in injuredAllies) {
+                            val before = ally.hp
+                            ally.hp = min(ally.maxHp, ally.hp + pulseHeal * 1.35)
+                            val gained = (ally.hp - before).toInt()
+                            pools.spawnBurst(ally.x, ally.y, size = 152.0, life = 0.88, kind = "heal_drone", targetUid = ally.uid)
+                            if (gained > 0) {
+                                pools.spawnDamageNumber(ally.x, ally.y - 28.0, "+$gained", 0xFF66FFFFL, 0.92)
+                            }
+                        }
+                        if (selfInjured && !heroWasInjured && injuredAllies.isEmpty()) {
+                            val before = c.hp
+                            c.hp = min(c.maxHp, c.hp + pulseHeal * 0.9)
+                            val gained = (c.hp - before).toInt()
+                            pools.spawnBurst(c.x, c.y, size = 148.0, life = 0.85, kind = "heal_drone", targetUid = c.uid)
+                            if (gained > 0) {
+                                pools.spawnDamageNumber(c.x, c.y - 28.0, "+$gained", 0xFF66FFFFL, 0.92)
+                            }
                         }
                     }
                 }
@@ -341,7 +397,8 @@ object CompanionsSystem {
                                 (1.0 + comp.syncRate * 0.002) *
                                 aiDamageMult *
                                 critMult
-                            if (c.id == "gunner") {
+                            if (c.id == "gunner" || c.id == "scout") {
+                                val isScout = c.id == "scout"
                                 val p = pools.projectiles.acquire()
                                 if (p != null) {
                                     val spawnX = c.x
@@ -349,7 +406,7 @@ object CompanionsSystem {
                                     val dx = nearest.x - spawnX
                                     val dy = nearest.y - spawnY
                                     val dist = max(1.0, hypot(dx, dy))
-                                    val spd = 680.0
+                                    val spd = if (isScout) 740.0 else 680.0
                                     p.x = spawnX
                                     p.y = spawnY
                                     p.vx = (dx / dist) * spd
@@ -362,12 +419,12 @@ object CompanionsSystem {
                                     p.owner = "player"
                                     p.life = 2.0
                                     p.radius = 12.0
-                                    p.colorHex = 0xFFC77DFFL
+                                    p.colorHex = if (isScout) 0xFFFFFF66L else 0xFFC77DFFL
                                     p.aoe = 0.0
                                     p.hitSet.clear()
-                                    p.sourceWeapon = "gunner"
+                                    p.sourceWeapon = if (isScout) "scout" else "gunner"
                                     p.sourceEnemy = null
-                                    p.spriteKind = "gunner"
+                                    p.spriteKind = if (isScout) "scout" else "gunner"
                                     p.scavengeOnKill = (c.ai == "Scavenge")
                                 }
                             } else {
@@ -376,7 +433,7 @@ object CompanionsSystem {
                                     state.idle.resources.raw += max(1.0, nearest.xp * 0.25 * (1.0 + mods.scavengeBonusMult))
                                 }
                             }
-                            c.fireFlash = 0.20
+                            c.fireFlash = if (c.id == "scout") 0.42 else 0.20
                             val rateDivisor = (1.0 + mods.rateMult).coerceAtLeast(1.0)
                             c.fireCd = ((if (c.rate > 0) c.rate else 1.0) * (1.0 - comp.syncRate * 0.003)) / rateDivisor
                         } else {
@@ -438,10 +495,20 @@ object CompanionsSystem {
             if (c.role == "Tank") {
                 c.shieldTimer = 2.6 + mods.shieldDurationBonus
                 c.fireCd = 4.6
+            } else if (c.id == "medic") {
+                c.fireFlash = 1.05
+                c.fireCd = 3.2
             }
         }
         val run = state.run
-        if (run != null) run.hp = min(run.stats.maxHp, run.hp + 30.0)
+        if (run != null) {
+            run.hp = min(run.stats.maxHp, run.hp + 30.0)
+            pools.spawnBurst(run.heroX, HERO_DRAW_CENTER_Y, size = 250.0, life = 0.92, kind = "heal_hero")
+            for (uidStr in comp.active) {
+                val ally = comp.roster.find { r -> r.uid == uidStr } ?: continue
+                pools.spawnBurst(ally.x, ally.y, size = 152.0, life = 0.88, kind = "heal_drone", targetUid = ally.uid)
+            }
+        }
         AudioEngine.fanfare()
         pools.spawnShockwave(run?.heroX ?: 480.0, 512.0, 150.0, 0xFFB8FF3BL, 3.5, 0.38)
         pools.spawnCallout(run?.heroX ?: 480.0, 460.0, "REBOOT PULSE!", 0xFF66CCFFL, 1.5)
