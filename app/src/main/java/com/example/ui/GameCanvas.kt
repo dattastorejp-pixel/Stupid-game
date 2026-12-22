@@ -32,8 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,16 +45,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,6 +101,8 @@ fun ArcadeArenaScreen(vm: GameViewModel) {
     val renderTick by vm.renderTick.collectAsStateWithLifecycle()
     val uiVer by vm.uiVersion.collectAsStateWithLifecycle()
     var telemetryExpanded by remember { mutableStateOf(false) }
+    var topHudHeightPx by remember { mutableFloatStateOf(0f) }
+    var bottomBarHeightPx by remember { mutableFloatStateOf(0f) }
 
     BackHandler {
         vm.returnToMainMenu()
@@ -110,6 +120,8 @@ fun ArcadeArenaScreen(vm: GameViewModel) {
         ArcadeCanvas(
             vm = vm,
             renderTick = renderTick,
+            topReservePx = topHudHeightPx,
+            bottomReservePx = if (isActiveRun) bottomBarHeightPx else 0f,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -117,6 +129,7 @@ fun ArcadeArenaScreen(vm: GameViewModel) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .onSizeChanged { topHudHeightPx = it.height.toFloat() }
                 .statusBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -155,6 +168,7 @@ fun ArcadeArenaScreen(vm: GameViewModel) {
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .onSizeChanged { bottomBarHeightPx = it.height.toFloat() }
                         .navigationBarsPadding()
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -409,10 +423,29 @@ private fun BossHealthBanner(
     }
 }
 
+private fun computePlayfieldOriginY(
+    canvasH: Float,
+    arenaH: Float,
+    topReservePx: Float,
+    bottomReservePx: Float
+): Float {
+    if (bottomReservePx <= 0f) {
+        return ((canvasH - arenaH) / 2f).coerceAtLeast(0f)
+    }
+    val freeH = canvasH - topReservePx - bottomReservePx
+    return if (freeH > arenaH) {
+        (canvasH - bottomReservePx - arenaH).coerceAtLeast(topReservePx)
+    } else {
+        ((canvasH - arenaH) / 2f).coerceAtLeast(0f)
+    }
+}
+
 @Composable
 private fun ArcadeCanvas(
     vm: GameViewModel,
     renderTick: Long,
+    topReservePx: Float,
+    bottomReservePx: Float,
     modifier: Modifier = Modifier
 ) {
     val textPaint = remember {
@@ -421,6 +454,9 @@ private fun ArcadeCanvas(
         }
     }
     val telegraphDash = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f) }
+    val heroSheet = ImageBitmap.imageResource(R.drawable.sprite_hero_sheet)
+    val latestTopReserve by rememberUpdatedState(topReservePx)
+    val latestBottomReserve by rememberUpdatedState(bottomReservePx)
 
     Canvas(
         modifier = modifier
@@ -431,7 +467,12 @@ private fun ArcadeCanvas(
                     val h = size.height.toDouble()
                     val s = min(w / LOGICAL_W, h / LOGICAL_H).coerceAtLeast(0.01)
                     val ox = (w - LOGICAL_W * s) / 2.0
-                    val oy = (h - LOGICAL_H * s) / 2.0
+                    val oy = computePlayfieldOriginY(
+                        h.toFloat(),
+                        (LOGICAL_H * s).toFloat(),
+                        latestTopReserve,
+                        latestBottomReserve
+                    ).toDouble()
                     vm.onCanvasDown((offset.x - ox) / s, (offset.y - oy) / s)
                     vm.onCanvasUp()
                 }
@@ -443,7 +484,12 @@ private fun ArcadeCanvas(
                         val h = size.height.toDouble()
                         val s = min(w / LOGICAL_W, h / LOGICAL_H).coerceAtLeast(0.01)
                         val ox = (w - LOGICAL_W * s) / 2.0
-                        val oy = (h - LOGICAL_H * s) / 2.0
+                        val oy = computePlayfieldOriginY(
+                            h.toFloat(),
+                            (LOGICAL_H * s).toFloat(),
+                            latestTopReserve,
+                            latestBottomReserve
+                        ).toDouble()
                         vm.onCanvasDown((offset.x - ox) / s, (offset.y - oy) / s)
                     },
                     onDrag = { change, _ ->
@@ -451,7 +497,12 @@ private fun ArcadeCanvas(
                         val h = size.height.toDouble()
                         val s = min(w / LOGICAL_W, h / LOGICAL_H).coerceAtLeast(0.01)
                         val ox = (w - LOGICAL_W * s) / 2.0
-                        val oy = (h - LOGICAL_H * s) / 2.0
+                        val oy = computePlayfieldOriginY(
+                            h.toFloat(),
+                            (LOGICAL_H * s).toFloat(),
+                            latestTopReserve,
+                            latestBottomReserve
+                        ).toDouble()
                         vm.onCanvasMove((change.position.x - ox) / s, (change.position.y - oy) / s)
                     },
                     onDragEnd = { vm.onCanvasUp() },
@@ -468,7 +519,7 @@ private fun ArcadeCanvas(
         val ch = size.height
         val s = min(cw / LOGICAL_W.toFloat(), ch / LOGICAL_H.toFloat())
         val oxBase = (cw - LOGICAL_W.toFloat() * s) / 2f
-        val oyBase = (ch - LOGICAL_H.toFloat() * s) / 2f
+        val oyBase = computePlayfieldOriginY(ch, LOGICAL_H.toFloat() * s, topReservePx, bottomReservePx)
 
         val pools = vm.pools
         val shakeMag = (pools.screenShake * 18.0).toFloat() * s
@@ -541,6 +592,28 @@ private fun ArcadeCanvas(
                 lx(LOGICAL_W / 2.0),
                 ly(400.0),
                 textPaint
+            )
+
+            // Animated idle hero preview on the corridor before starting
+            val idleCol = ((System.currentTimeMillis() / 110L) % 6L).toInt()
+            val srcX0 = (idleCol * heroSheet.width) / 6
+            val srcX1 = ((idleCol + 1) * heroSheet.width) / 6
+            val srcY1 = heroSheet.height / 3
+            val heroSize = ls(92.0).roundToInt().coerceAtLeast(1)
+            val heroCx = lx(LOGICAL_W / 2.0)
+            val heroCy = ly(508.0)
+            drawOval(
+                color = Color.Black.copy(alpha = 0.45f),
+                topLeft = Offset(heroCx - ls(22.0), heroCy + ls(26.0)),
+                size = Size(ls(44.0), ls(14.0))
+            )
+            drawImage(
+                image = heroSheet,
+                srcOffset = IntOffset(srcX0, 0),
+                srcSize = IntSize((srcX1 - srcX0).coerceAtLeast(1), srcY1.coerceAtLeast(1)),
+                dstOffset = IntOffset((heroCx - heroSize / 2f).roundToInt(), (heroCy - heroSize / 2f).roundToInt()),
+                dstSize = IntSize(heroSize, heroSize),
+                filterQuality = FilterQuality.Medium
             )
             return@Canvas
         }
@@ -743,21 +816,46 @@ private fun ArcadeCanvas(
             nc.drawText(comp.name, lx(comp.x), ly(comp.y - 14.0), textPaint)
         }
 
-        // Hero ship + weapon muzzle flash
-        val shipPath = Path().apply {
-            moveTo(lx(run.heroX), ly(500.0))
-            lineTo(lx(run.heroX - 18.0), ly(536.0))
-            lineTo(lx(run.heroX + 18.0), ly(536.0))
-            close()
+        // Hero sprite (6x3 sheet: row 0 = run, row 1 = run+fire, row 2 = hit flash)
+        val isFiring = pools.muzzleFlash > 0.0 || run.shotThisFrame || run.fireCd < 0.14
+        val spriteRow = when {
+            pools.playerHitFlash > 0.0 -> 2
+            isFiring -> 1
+            else -> 0
         }
-        drawPath(shipPath, color = ElectricCyan)
-        drawCircle(Color.White, radius = ls(5.0), center = Offset(lx(run.heroX), ly(516.0)))
+        val animFps = when (spriteRow) {
+            2 -> 15.0
+            1 -> 12.0
+            else -> 10.0
+        }
+        val spriteCol = ((run.t * animFps).toInt() % 6).coerceIn(0, 5)
+        val srcX0 = (spriteCol * heroSheet.width) / 6
+        val srcX1 = ((spriteCol + 1) * heroSheet.width) / 6
+        val srcY0 = (spriteRow * heroSheet.height) / 3
+        val srcY1 = ((spriteRow + 1) * heroSheet.height) / 3
+        val heroDrawSize = ls(92.0).roundToInt().coerceAtLeast(1)
+        val heroCx = lx(run.heroX)
+        val heroCy = ly(516.0)
+
+        drawOval(
+            color = Color.Black.copy(alpha = 0.45f),
+            topLeft = Offset(heroCx - ls(22.0), heroCy + ls(26.0)),
+            size = Size(ls(44.0), ls(14.0))
+        )
+        drawImage(
+            image = heroSheet,
+            srcOffset = IntOffset(srcX0, srcY0),
+            srcSize = IntSize((srcX1 - srcX0).coerceAtLeast(1), (srcY1 - srcY0).coerceAtLeast(1)),
+            dstOffset = IntOffset((heroCx - heroDrawSize / 2f).roundToInt(), (heroCy - heroDrawSize / 2f).roundToInt()),
+            dstSize = IntSize(heroDrawSize, heroDrawSize),
+            filterQuality = FilterQuality.Medium
+        )
         if (pools.muzzleFlash > 0.0) {
             val ma = clamp(pools.muzzleFlash / 0.08, 0.0, 1.0).toFloat()
             drawCircle(
-                color = AcidLime.copy(alpha = ma * 0.85f),
-                radius = ls(11.0 * ma + 4.0),
-                center = Offset(lx(run.heroX), ly(496.0))
+                color = AcidLime.copy(alpha = ma * 0.45f),
+                radius = ls(12.0 * ma + 4.0),
+                center = Offset(lx(run.heroX + 18.0), ly(486.0))
             )
         }
 

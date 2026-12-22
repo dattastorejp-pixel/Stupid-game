@@ -322,12 +322,14 @@ object BridgeSystem {
             val p = pools.projectiles.acquire() ?: break
             val spread = arch.spread * (if (projCount > 1) (i - (projCount - 1) / 2.0) else 0.0) +
                 (Random.nextDouble() - 0.5) * 0.02
-            val dx = targetX - run.heroX
-            val dy = targetY - 520.0
+            val muzzleX = run.heroX + 18.0
+            val muzzleY = 486.0
+            val dx = targetX - muzzleX
+            val dy = targetY - muzzleY
             val dist = max(1.0, hypot(dx, dy))
             val spd = 700.0 * (1.0 - h.latency * 0.5)
-            p.x = run.heroX
-            p.y = 520.0
+            p.x = muzzleX
+            p.y = muzzleY
             p.vx = (dx / dist) * spd + spread * 300.0
             p.vy = (dy / dist) * spd
             p.dmg = dmg
