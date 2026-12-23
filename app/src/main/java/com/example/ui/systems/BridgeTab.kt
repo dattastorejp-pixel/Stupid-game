@@ -17,6 +17,7 @@ import com.example.model.CHAOS_PATRONS
 import com.example.model.WEATHERS
 import com.example.model.WORLD_STAGE_DEFS
 import com.example.model.worldStageDef
+import com.example.systems.MetaSystem
 import com.example.ui.components.ButtonTone
 import com.example.ui.components.CyberButton
 import com.example.ui.components.KeyValRow
@@ -36,6 +37,10 @@ fun BridgeTabContent(vm: GameViewModel, refreshVersion: Long = 0L) {
     val s = remember(refreshVersion) { vm.state }
     val run = s.run
     val activeRun = run?.takeIf { it.active }
+    val prestiges = MetaSystem.totalPrestiges(s)
+    val chaosUnlocked = MetaSystem.isChaosSystemUnlocked(s)
+    val weatherUnlocked = MetaSystem.isWeatherUnlocked(s)
+    val patronUnlocked = MetaSystem.isPatronUnlocked(s)
 
     SectionHeader("Run Control")
     VoidPanelCard(capDp = 22.dp, contentPadding = 12.dp, modifier = Modifier.fillMaxWidth()) {
@@ -70,23 +75,30 @@ fun BridgeTabContent(vm: GameViewModel, refreshVersion: Long = 0L) {
 
     SectionHeader("Chaos System (Pre-Run)")
     VoidPanelCard(capDp = 22.dp, contentPadding = 12.dp, modifier = Modifier.fillMaxWidth()) {
+        if (!chaosUnlocked) {
+            PillBadge("LOCKED · $prestiges/${MetaSystem.CHAOS_UNLOCK_PRESTIGES} PRESTIGE", status = false)
+            MiniNote("Complete 1 prestige to unlock Chaos Levels (+25% score multiplier per level).")
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (c in CHAOS_LEVELS) {
                 CyberButton(
                     text = "C${c.level} ${c.name}",
-                    tone = if (s.meta.chaosLevel == c.level) ButtonTone.GREEN else ButtonTone.DEFAULT
+                    tone = if (chaosUnlocked && s.meta.chaosLevel == c.level) ButtonTone.GREEN else ButtonTone.DEFAULT,
+                    enabled = chaosUnlocked
                 ) { vm.setChaosLevel(c.level) }
             }
         }
-        val activeChaos = CHAOS_LEVELS.getOrNull(s.meta.chaosLevel)
-        if (activeChaos != null) {
-            Text(
-                "C${activeChaos.level} ${activeChaos.name} · +${activeChaos.level * 25}% run score multiplier",
-                color = AcidLime,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-            MiniNote(activeChaos.desc)
+        if (chaosUnlocked) {
+            val activeChaos = CHAOS_LEVELS.getOrNull(s.meta.chaosLevel)
+            if (activeChaos != null) {
+                Text(
+                    "C${activeChaos.level} ${activeChaos.name} · +${activeChaos.level * 25}% run score multiplier",
+                    color = AcidLime,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                MiniNote(activeChaos.desc)
+            }
         }
     }
 
@@ -102,23 +114,30 @@ fun BridgeTabContent(vm: GameViewModel, refreshVersion: Long = 0L) {
 
     SectionHeader("Weather, Anomalies, Prophecies & Modifiers")
     VoidPanelCard(capDp = 22.dp, contentPadding = 12.dp, modifier = Modifier.fillMaxWidth()) {
-        val selectedWeatherId = activeRun?.weather ?: s.meta.selectedWeather
+        if (!weatherUnlocked) {
+            PillBadge("WEATHER LOCKED · $prestiges/${MetaSystem.WEATHER_UNLOCK_PRESTIGES} PRESTIGES", status = false)
+            MiniNote("Complete 3 prestiges to unlock Weather selection.")
+        }
+        val selectedWeatherId = if (weatherUnlocked) (activeRun?.weather ?: s.meta.selectedWeather) else "none"
         val selectedWeatherDef = WEATHERS.find { it.id == selectedWeatherId } ?: WEATHERS.first()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (w in WEATHERS) {
                 CyberButton(
                     text = w.name,
-                    tone = if (selectedWeatherId == w.id) ButtonTone.GREEN else ButtonTone.DEFAULT,
+                    tone = if (weatherUnlocked && selectedWeatherId == w.id) ButtonTone.GREEN else ButtonTone.DEFAULT,
+                    enabled = weatherUnlocked,
                     modifier = Modifier.testTag("weather_btn_${w.id}")
                 ) { vm.setWeather(w.id) }
             }
         }
-        Text(
-            text = "${selectedWeatherDef.name}: ${selectedWeatherDef.desc}",
-            color = AcidLime,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold
-        )
+        if (weatherUnlocked) {
+            Text(
+                text = "${selectedWeatherDef.name}: ${selectedWeatherDef.desc}",
+                color = AcidLime,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val chaosInfo = activeRun?.chaos
@@ -158,21 +177,28 @@ fun BridgeTabContent(vm: GameViewModel, refreshVersion: Long = 0L) {
 
     SectionHeader("Chaos Patrons (+30% Elemental Bias)")
     VoidPanelCard(capDp = 22.dp, contentPadding = 12.dp, modifier = Modifier.fillMaxWidth()) {
+        if (!patronUnlocked) {
+            PillBadge("LOCKED · $prestiges/${MetaSystem.PATRON_UNLOCK_PRESTIGES} PRESTIGES", status = false)
+            MiniNote("Complete 5 prestiges to unlock Chaos Patrons (+30% Elemental Bias).")
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (p in CHAOS_PATRONS) {
                 CyberButton(
                     text = "${p.name} (+30% ${p.elem})",
-                    tone = if (s.hero.patronElem == p.elem) ButtonTone.GREEN else ButtonTone.DEFAULT
+                    tone = if (patronUnlocked && s.hero.patronElem == p.elem) ButtonTone.GREEN else ButtonTone.DEFAULT,
+                    enabled = patronUnlocked
                 ) { vm.selectPatron(p.id) }
             }
         }
-        val activePatron = CHAOS_PATRONS.find { it.elem == s.hero.patronElem }
-        Text(
-            text = if (activePatron != null) "ACTIVE: ${activePatron.name} (${activePatron.desc})" else "No patron pledged",
-            color = BrightViolet,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold
-        )
+        if (patronUnlocked) {
+            val activePatron = CHAOS_PATRONS.find { it.elem == s.hero.patronElem }
+            Text(
+                text = if (activePatron != null) "ACTIVE: ${activePatron.name} (${activePatron.desc})" else "No patron pledged",
+                color = BrightViolet,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 
     SectionHeader("World State Matrix")

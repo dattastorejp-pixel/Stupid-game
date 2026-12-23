@@ -47,6 +47,7 @@ object BridgeLanes {
 
 object BridgeSystem {
     fun setWeather(state: GameState, weatherId: String, pools: FxPools? = null): Boolean {
+        if (!MetaSystem.isWeatherUnlocked(state)) return false
         val def = WEATHERS.find { it.id == weatherId } ?: return false
         state.meta.selectedWeather = def.id
         val run = state.run
@@ -68,7 +69,12 @@ object BridgeSystem {
         state.meta.totalRuns++
         state.meta.seed += 1
         val stageDef = worldStageDef(state.world.worldState)
-        val chosenWeather = state.meta.selectedWeather.takeIf { id -> WEATHERS.any { it.id == id } } ?: "none"
+        val weatherUnlocked = MetaSystem.isWeatherUnlocked(state)
+        val chosenWeather = if (weatherUnlocked) {
+            state.meta.selectedWeather.takeIf { id -> WEATHERS.any { it.id == id } } ?: "none"
+        } else {
+            "none"
+        }
         val run = RunState(
             active = true,
             hp = stats.maxHp,
@@ -82,14 +88,18 @@ object BridgeSystem {
             gateMult = 1.0 + stageDef.gateMultBonus
         )
         state.run = run
-        val selectedChaosLevel = state.meta.chaosLevel.coerceIn(0, 4)
+        val selectedChaosLevel = if (MetaSystem.isChaosSystemUnlocked(state)) {
+            state.meta.chaosLevel.coerceIn(0, 4)
+        } else {
+            0
+        }
         val chaosLevel = if (state.meta.variant == "chaos") {
             selectedChaosLevel.coerceAtLeast(1)
         } else {
             selectedChaosLevel
         }
         if (chaosLevel > 0) MetaSystem.rollChaos(state, chaosLevel)
-        val patron = state.hero.patronElem
+        val patron = if (MetaSystem.isPatronUnlocked(state)) state.hero.patronElem else null
         if (patron != null) {
             run.stats.elemMult[patron] = (run.stats.elemMult[patron] ?: 1.0) + 0.3
         }
@@ -440,7 +450,7 @@ object BridgeSystem {
                 1.0
             }
             val recomputed = BuildSystem.computeStats(state)
-            val patron = state.hero.patronElem
+            val patron = if (MetaSystem.isPatronUnlocked(state)) state.hero.patronElem else null
             if (patron != null) {
                 recomputed.elemMult[patron] = (recomputed.elemMult[patron] ?: 1.0) + 0.3
             }
@@ -486,17 +496,19 @@ object BridgeSystem {
         if (run.weatherFxFlash > 0.0) {
             run.weatherFxFlash = max(0.0, run.weatherFxFlash - dt)
         }
-        run.weatherTimer -= dt
-        if (run.weatherTimer <= 0.0) {
-            run.weatherTimer = 25.0 + Random.nextDouble() * 20.0
-            val w = WEATHERS.random()
-            if (w.id != run.weather) {
-                run.weather = w.id
-                run.weatherFxFlash = if (w.id == "none") 0.0 else 0.75
-                pools.spawnCallout(BridgeLanes.ROAD_CENTER_X, 92.0, "WEATHER: ${w.name}", 0xFF88CCFFL, 1.2)
+        if (MetaSystem.isWeatherUnlocked(state)) {
+            run.weatherTimer -= dt
+            if (run.weatherTimer <= 0.0) {
+                run.weatherTimer = 25.0 + Random.nextDouble() * 20.0
+                val w = WEATHERS.random()
+                if (w.id != run.weather) {
+                    run.weather = w.id
+                    run.weatherFxFlash = if (w.id == "none") 0.0 else 0.75
+                    pools.spawnCallout(BridgeLanes.ROAD_CENTER_X, 92.0, "WEATHER: ${w.name}", 0xFF88CCFFL, 1.2)
+                }
+            } else if (run.weather == "emp" && Random.nextDouble() < dt * 0.22) {
+                run.weatherFxFlash = max(run.weatherFxFlash, 0.35)
             }
-        } else if (run.weather == "emp" && Random.nextDouble() < dt * 0.22) {
-            run.weatherFxFlash = max(run.weatherFxFlash, 0.35)
         }
 
         val paceMult = 1.0 + chaosLv * 0.15

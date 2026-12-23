@@ -901,6 +901,9 @@ class CoreSystemsTest {
     fun weatherSelectionAppliesBeforeAndDuringRun() {
         val state = GameState()
         val pools = FxPools()
+        assertFalse(BridgeSystem.setWeather(state, "emp", pools))
+
+        state.progression.prestige.rebirths = 3
         assertFalse(BridgeSystem.setWeather(state, "tornado", pools))
 
         assertTrue(BridgeSystem.setWeather(state, "emp", pools))
@@ -922,6 +925,46 @@ class CoreSystemsTest {
 
         BridgeSystem.startRun(state, pools)
         assertEquals("acid", state.run!!.weather)
+    }
+
+    @Test
+    fun bridgeSystemsUnlockAtOneThreeFivePrestigesWhileWorldStageStaysOpen() {
+        val state = GameState()
+        val pools = FxPools()
+
+        // 0 prestiges: Chaos, Weather, Patron locked; World Stage stays unlocked
+        assertFalse(MetaSystem.isChaosSystemUnlocked(state))
+        assertFalse(MetaSystem.isWeatherUnlocked(state))
+        assertFalse(MetaSystem.isPatronUnlocked(state))
+        assertFalse(MetaSystem.setChaosLevel(state, 2))
+        assertFalse(BridgeSystem.setWeather(state, "acid", pools))
+        assertFalse(MetaSystem.selectPatron(state, "patron_flame"))
+        assertTrue(WorldSystem.setWorldState(state, "war", pools))
+        assertEquals("war", state.world.worldState)
+
+        // 1 prestige: Chaos unlocks, Weather & Patron remain locked
+        state.progression.prestige.rebirths = 1
+        assertTrue(MetaSystem.isChaosSystemUnlocked(state))
+        assertFalse(MetaSystem.isWeatherUnlocked(state))
+        assertFalse(MetaSystem.isPatronUnlocked(state))
+        assertTrue(MetaSystem.setChaosLevel(state, 2))
+        assertEquals(2, state.meta.chaosLevel)
+        assertFalse(BridgeSystem.setWeather(state, "emp", pools))
+        assertFalse(MetaSystem.selectPatron(state, "patron_flame"))
+
+        // 3 prestiges: Weather unlocks, Patron remains locked
+        state.progression.prestige.rebirths = 3
+        assertTrue(MetaSystem.isWeatherUnlocked(state))
+        assertFalse(MetaSystem.isPatronUnlocked(state))
+        assertTrue(BridgeSystem.setWeather(state, "emp", pools))
+        assertFalse(MetaSystem.selectPatron(state, "patron_flame"))
+
+        // 5 prestiges (can combine prestige layers): Chaos Patron unlocks
+        state.progression.prestige.collapses = 2
+        assertEquals(5, MetaSystem.totalPrestiges(state))
+        assertTrue(MetaSystem.isPatronUnlocked(state))
+        assertTrue(MetaSystem.selectPatron(state, "patron_flame"))
+        assertEquals("fire", state.hero.patronElem)
     }
 
     @Test

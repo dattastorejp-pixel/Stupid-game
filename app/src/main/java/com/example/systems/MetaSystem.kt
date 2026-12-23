@@ -72,7 +72,32 @@ object MetaSystem {
         return m
     }
 
+    const val CHAOS_UNLOCK_PRESTIGES = 1
+    const val WEATHER_UNLOCK_PRESTIGES = 3
+    const val PATRON_UNLOCK_PRESTIGES = 5
+
+    fun totalPrestiges(state: GameState): Int {
+        val p = state.progression.prestige
+        return p.rebirths + p.collapses + p.overrides + p.ascensions + p.exaltations
+    }
+
+    fun isChaosSystemUnlocked(state: GameState): Boolean =
+        state.meta.godmode || totalPrestiges(state) >= CHAOS_UNLOCK_PRESTIGES
+
+    fun isWeatherUnlocked(state: GameState): Boolean =
+        state.meta.godmode || totalPrestiges(state) >= WEATHER_UNLOCK_PRESTIGES
+
+    fun isPatronUnlocked(state: GameState): Boolean =
+        state.meta.godmode || totalPrestiges(state) >= PATRON_UNLOCK_PRESTIGES
+
+    fun setChaosLevel(state: GameState, level: Int): Boolean {
+        if (!isChaosSystemUnlocked(state)) return false
+        state.meta.chaosLevel = level.coerceIn(0, 4)
+        return true
+    }
+
     fun selectPatron(state: GameState, patronId: String): Boolean {
+        if (!isPatronUnlocked(state)) return false
         val p = CHAOS_PATRONS.find { it.id == patronId } ?: return false
         state.hero.patronElem = p.elem
         addChronicle(state, "Chaos Patron chosen: ${p.name}")

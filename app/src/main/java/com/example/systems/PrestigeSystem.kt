@@ -22,6 +22,7 @@ object PrestigeSystem {
 
     fun prestige(state: GameState, layer: String, bus: EventBus): PrestigeDiff? {
         if (!canPrestige(state, layer)) return null
+        val prevPrestiges = MetaSystem.totalPrestiges(state)
         val p = state.progression.prestige
         val lost = mutableListOf<String>()
         val kept = mutableListOf<String>()
@@ -71,6 +72,16 @@ object PrestigeSystem {
                 kept.add("Meta timeline")
                 gained.add("+500 essence, +50 paragon")
             }
+        }
+        val newPrestiges = MetaSystem.totalPrestiges(state)
+        if (prevPrestiges < MetaSystem.CHAOS_UNLOCK_PRESTIGES && newPrestiges >= MetaSystem.CHAOS_UNLOCK_PRESTIGES) {
+            gained.add("Unlocked: Chaos System (Bridge tab)")
+        }
+        if (prevPrestiges < MetaSystem.WEATHER_UNLOCK_PRESTIGES && newPrestiges >= MetaSystem.WEATHER_UNLOCK_PRESTIGES) {
+            gained.add("Unlocked: Weather Control (Bridge tab)")
+        }
+        if (prevPrestiges < MetaSystem.PATRON_UNLOCK_PRESTIGES && newPrestiges >= MetaSystem.PATRON_UNLOCK_PRESTIGES) {
+            gained.add("Unlocked: Chaos Patrons (Bridge tab)")
         }
         if (layer != "collapse") {
             resetHeroProgress(state)

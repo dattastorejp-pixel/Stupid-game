@@ -265,9 +265,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setChaosLevel(level: Int) {
-        state.meta.chaosLevel = level.coerceIn(0, 4)
-        saveNow()
-        refreshUi()
+        if (MetaSystem.setChaosLevel(state, level)) {
+            saveNow()
+            refreshUi()
+        }
     }
 
     fun setWeather(weatherId: String) {
