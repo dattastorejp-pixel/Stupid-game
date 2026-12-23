@@ -800,6 +800,39 @@ class CoreSystemsTest {
     }
 
     @Test
+    fun scavengeDroneProjectileRewardsSecondaryAreaKillsWithoutHeroDamageScaling() {
+        val state = GameState(run = RunState(active = true, spawnCd = 99.0, gateCd = 99.0, bossCd = 999.0))
+        state.run!!.stats.dmgMult = 4.0
+        state.run!!.stats.crit = 1.0
+        state.run!!.stats.elemMult["physical"] = 3.0
+        val pools = FxPools()
+        val bus = EventBus()
+
+        val primary = pools.enemies.acquire()!!.apply {
+            x = 480.0; y = 200.0; hp = 10.0; maxHp = 10.0
+            speed = 0.0; w = 30.0; h = 30.0; xp = 8.0
+            type = "swarm"; armor = 0.0; evasion = 0.0; dead = false
+        }
+        val splash = pools.enemies.acquire()!!.apply {
+            x = 500.0; y = 200.0; hp = 5.0; maxHp = 5.0
+            speed = 0.0; w = 30.0; h = 30.0; xp = 12.0
+            type = "swarm"; armor = 0.0; evasion = 0.0; dead = false
+        }
+        val projectile = pools.projectiles.acquire()!!.apply {
+            x = 480.0; y = 200.0; vx = 0.0; vy = 0.0
+            dmg = 10.0; elem = "physical"; owner = "player"; life = 2.0
+            radius = 12.0; aoe = 80.0; scavengeOnKill = true
+            companionDamage = true; hitSet.clear()
+        }
+
+        BridgeSystem.tickBridge(state, 0.016, pools, bus)
+
+        assertTrue(primary.dead)
+        assertTrue(splash.dead)
+        assertEquals("Both direct and splash kills should grant 25% XP as RAW", 5.0, state.idle.resources.raw, 0.000000001)
+    }
+
+    @Test
     fun scoutEvolutionPreservesPreviouslyPurchasedAttackUpgrades() {
         val state = GameState()
         state.idle.resources.raw = 300.0
