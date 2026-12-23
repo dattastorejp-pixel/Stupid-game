@@ -520,17 +520,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun rebootPulse() {
-        CompanionsSystem.rebootPulse(state, pools)
+        if (CompanionsSystem.rebootPulse(state, pools)) saveNow()
         refreshUi()
     }
 
     fun createGhostEcho() {
         CompanionsSystem.createGhostEcho(state, 1.0 + state.progression.prestige.lineage * 0.5)
+        saveNow()
         refreshUi()
     }
 
     fun fuseCards(a: String, b: String) {
-        WorldSystem.fuseCards(state, a, b, pools)
+        if (WorldSystem.fuseCards(state, a, b, pools)) saveNow()
         refreshUi()
     }
 
