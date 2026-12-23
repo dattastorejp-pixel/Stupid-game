@@ -68,10 +68,10 @@ private fun droneStatLine(c: CompanionInstance): String {
 }
 
 private fun aiBehaviorSummary(ai: String): String = when (ai) {
-    "Aggressive" -> "1.25× dmg · forward pursuit"
-    "Defensive" -> "0.80× dmg · +3 HP/s ally, +0.5 HP/s hero"
-    "Support" -> "0.75× dmg · continuous hero & ally heal"
-    "Scavenge" -> "0.90× dmg · +25% kill XP as RAW"
+    "Aggressive" -> "1.25× attack dmg · targets nearest threat"
+    "Defensive" -> "0.80× attack dmg · +3 HP/s self, +0.5 HP/s hero"
+    "Support" -> "0.75× attack dmg · continuous hero & active-squad healing"
+    "Scavenge" -> "0.90× attack dmg · +25% kill XP as RAW"
     else -> ai
 }
 
