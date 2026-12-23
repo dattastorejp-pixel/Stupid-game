@@ -107,7 +107,7 @@ private fun buildDroneTree(): DroneTreeData {
             id = "a3", name = "AP Core", branch = "assault", type = "cluster",
             x = 210.0, y = 265.0,
             cost = DroneCost(raw = 55.0, refined = 8.0, crafted = 2.0),
-            desc = "Gunner bolts pierce through extra enemies.",
+            desc = "All drone projectiles pierce through extra enemies.",
             mods = DroneModifiers(atkMult = 0.18, addPierce = 1)
         ),
         DroneNode(
@@ -120,14 +120,14 @@ private fun buildDroneTree(): DroneTreeData {
             id = "a5", name = "High-Yield Plasma", branch = "assault", type = "cluster",
             x = 115.0, y = 210.0,
             cost = DroneCost(raw = 85.0, refined = 15.0, crafted = 5.0),
-            desc = "Enables critical drone strikes (1.75× dmg).",
+            desc = "Enables critical strikes for all attacking drones (1.75× dmg).",
             mods = DroneModifiers(atkMult = 0.25, critChance = 0.10)
         ),
         DroneNode(
             id = "a_key", name = "APEX SALVO", branch = "assault", type = "keystone",
             x = 85.0, y = 105.0,
             cost = DroneCost(raw = 120.0, refined = 25.0, crafted = 10.0),
-            desc = "Keystone: Gunner bolts arc lightning to nearby foes.",
+            desc = "Keystone: drone projectiles arc lightning to nearby foes.",
             mods = DroneModifiers(atkMult = 0.35, rateMult = 0.15, addChain = 1)
         ),
 
@@ -154,7 +154,7 @@ private fun buildDroneTree(): DroneTreeData {
             id = "d4", name = "Capacitor Mesh", branch = "aegis", type = "minor",
             x = 775.0, y = 115.0,
             cost = DroneCost(raw = 65.0, refined = 10.0, crafted = 3.0),
-            desc = "Strengthens & extends Bulwark's barrier dome.",
+            desc = "Strengthens drone shields and extends Bulwark's personal barrier.",
             mods = DroneModifiers(shieldMitigationBonus = 0.15, shieldDurationBonus = 1.0)
         ),
         DroneNode(
