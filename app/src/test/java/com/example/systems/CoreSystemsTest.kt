@@ -5,6 +5,7 @@ import com.example.engine.EventBus
 import com.example.engine.FxPools
 import com.example.engine.GameEvent
 import com.example.model.GameState
+import com.example.model.EnemyCard
 import com.example.model.GemInstance
 import com.example.model.HeroState
 import com.example.model.SocketCell
@@ -750,4 +751,106 @@ class CoreSystemsTest {
         CombatSystem.tickCombat(c4, 1.0, FxPools(), bus)
         assertTrue("Chaos C4 should generate entropy faster than C0 (${c4.run!!.entropy} vs ${c0.run!!.entropy})", c4.run!!.entropy > c0.run!!.entropy + 2.0)
     }
+
+    @Test
+    fun companionDamageIgnoresHeroOnlyModifiersAndScavengeRewardsEveryAttributedKill() {
+        val state = GameState(run = RunState(active = true))
+        state.run!!.stats.dmgMult = 4.0
+        state.run!!.stats.crit = 1.0
+        state.run!!.stats.elemMult["physical"] = 3.0
+        val pools = FxPools()
+        val bus = EventBus()
+
+        val survivor = Enemy().apply {
+            active = true
+            dead = false
+            hp = 20.0
+            maxHp = 20.0
+            armor = 0.0
+            evasion = 0.0
+            xp = 8.0
+            type = "swarm"
+        }
+        assertFalse(
+            CombatSystem.damageEnemy(
+                state, survivor, 5.0, "physical", pools, bus,
+                applyHeroModifiers = false
+            )
+        )
+        assertEquals("Drone damage must not be multiplied by hero damage/crit stats", 15.0, survivor.hp, 0.000000001)
+
+        val scavengeTarget = Enemy().apply {
+            active = true
+            dead = false
+            hp = 5.0
+            maxHp = 5.0
+            armor = 0.0
+            evasion = 0.0
+            xp = 8.0
+            type = "swarm"
+        }
+        assertTrue(
+            CombatSystem.damageEnemy(
+                state, scavengeTarget, 5.0, "physical", pools, bus,
+                applyHeroModifiers = false,
+                scavengeOnKill = true
+            )
+        )
+        assertEquals(2.0, state.idle.resources.raw, 0.000000001)
+    }
+
+    @Test
+    fun scoutEvolutionPreservesPreviouslyPurchasedAttackUpgrades() {
+        val state = GameState()
+        state.idle.resources.raw = 300.0
+        val scout = CompanionsSystem.recruitCompanion(state, "scout")!!
+        assertTrue(CompanionsSystem.upgradeCompanion(state, scout.uid))
+        assertTrue(CompanionsSystem.upgradeCompanion(state, scout.uid))
+        assertEquals(3, scout.level)
+
+        assertTrue(CompanionsSystem.evolveScout(scout, "Hunter"))
+        assertEquals("Hunter", scout.name)
+        assertEquals(14.06, scout.dmg, 0.000000001)
+        assertEquals(0.64512, scout.rate, 0.000000001)
+        assertFalse(CompanionsSystem.evolveScout(scout, "Sniper"))
+    }
+
+    @Test
+    fun rebootCooldownContinuesWhileOutsideAnActiveRun() {
+        val state = GameState()
+        val pools = FxPools()
+        val bus = EventBus()
+        state.companions.rebootCd = 1.0
+
+        CompanionsSystem.tickCompanions(state, 0.4, pools, bus)
+        assertEquals(0.6, state.companions.rebootCd, 0.000000001)
+        CompanionsSystem.tickCompanions(state, 0.8, pools, bus)
+        assertEquals(0.0, state.companions.rebootCd, 0.000000001)
+    }
+
+    @Test
+    fun supportDirectiveDoesNotHealBenchedCompanions() {
+        val state = GameState(run = RunState(active = true))
+        state.idle.resources.raw = 150.0
+        val gunner = CompanionsSystem.recruitCompanion(state, "gunner")!!
+        val medic = CompanionsSystem.recruitCompanion(state, "medic")!!
+        gunner.ai = "Support"
+        medic.hp = 40.0
+        state.companions.active.add(gunner.uid)
+
+        CompanionsSystem.tickCompanions(state, 1.0, FxPools(), EventBus())
+
+        assertEquals("Benched drones should not receive squad Support healing", 40.0, medic.hp, 0.000000001)
+    }
+
+    @Test
+    fun cardFusionConsumesWholeStacksInsteadOfDiscardingTheirCounts() {
+        val state = GameState()
+        state.companions.cards.add(EnemyCard(id = "swarm", name = "Swarm", count = 4))
+        state.companions.cards.add(EnemyCard(id = "elite", name = "Elite", count = 3))
+        assertTrue(WorldSystem.fuseCards(state, "swarm", "elite", FxPools()))
+        assertEquals(1, state.companions.cards.size)
+        assertEquals(7, state.companions.cards.single().count)
+    }
+
 }
