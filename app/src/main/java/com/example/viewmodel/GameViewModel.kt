@@ -265,7 +265,32 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setChaosLevel(level: Int) {
-        state.meta.chaosLevel = level
+        state.meta.chaosLevel = level.coerceIn(0, 4)
+        saveNow()
+        refreshUi()
+    }
+
+    fun setWeather(weatherId: String) {
+        if (BridgeSystem.setWeather(state, weatherId, pools)) {
+            saveNow()
+            refreshUi()
+        }
+    }
+
+    fun setWorldState(worldStateId: String) {
+        if (WorldSystem.setWorldState(state, worldStateId, pools)) {
+            saveNow()
+            refreshUi()
+        }
+    }
+
+    fun toggleWorldStateAuto() {
+        if (state.world.worldStateLocked) {
+            WorldSystem.setWorldStateAuto(state)
+        } else {
+            state.world.worldStateLocked = true
+        }
+        saveNow()
         refreshUi()
     }
 
@@ -290,7 +315,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectPatron(patronId: String) {
-        MetaSystem.selectPatron(state, patronId)
+        if (MetaSystem.selectPatron(state, patronId)) saveNow()
         refreshUi()
     }
 

@@ -12,6 +12,7 @@ import com.example.model.EnemyCard
 import com.example.model.GameState
 import com.example.model.RunState
 import com.example.model.TamedEnemy
+import com.example.model.worldStageDef
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
@@ -167,15 +168,16 @@ object CombatSystem {
         if (e.dead) return
         e.dead = true
         val run = state.run ?: return
+        val stageDef = worldStageDef(state.world.worldState)
         if (scavengeOnKill) {
             val scavMult = 1.0 + DroneTreeSystem.computeModifiers(state).scavengeBonusMult
-            state.idle.resources.raw += max(1.0, e.xp * 0.25 * scavMult)
+            state.idle.resources.raw += max(1.0, e.xp * 0.25 * scavMult * stageDef.rawMult)
         }
         run.kills++
         run.killsStreak++
         run.killsStreakTimer = 2.5
         run.score += (e.xp * run.multiplier).roundToInt()
-        BuildSystem.gainXP(state, e.xp * run.stats.xpMult, bus)
+        BuildSystem.gainXP(state, e.xp * run.stats.xpMult * stageDef.xpMult, bus)
         BuildSystem.gainJobXP(state, 2.0)
         pools.spawnParticles(e.x, e.y, e.colorHex, if (e.isBoss) 24 else 12, if (e.isBoss) 240.0 else 150.0)
         pools.spawnShockwave(

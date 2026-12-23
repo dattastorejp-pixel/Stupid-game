@@ -12,6 +12,7 @@ import com.example.model.RunSnapshotSummary
 import com.example.model.RunState
 import com.example.model.WEAPON_ARCHETYPES
 import com.example.model.WEATHERS
+import com.example.model.worldStageDef
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -45,15 +46,40 @@ object BridgeLanes {
 }
 
 object BridgeSystem {
+    fun setWeather(state: GameState, weatherId: String, pools: FxPools? = null): Boolean {
+        val def = WEATHERS.find { it.id == weatherId } ?: return false
+        state.meta.selectedWeather = def.id
+        val run = state.run
+        if (run != null) {
+            run.weather = def.id
+            if (run.active) {
+                run.weatherTimer = if (def.id == "none") 25.0 else 45.0
+                run.weatherFxFlash = if (def.id == "none") 0.0 else 0.85
+                if (pools != null) {
+                    pools.spawnCallout(BridgeLanes.ROAD_CENTER_X, 92.0, "WEATHER: ${def.name}", 0xFF88CCFFL, 1.2)
+                }
+            }
+        }
+        return true
+    }
+
     fun startRun(state: GameState, pools: FxPools) {
         val stats = BuildSystem.computeStats(state)
         state.meta.totalRuns++
         state.meta.seed += 1
+        val stageDef = worldStageDef(state.world.worldState)
+        val chosenWeather = state.meta.selectedWeather.takeIf { id -> WEATHERS.any { it.id == id } } ?: "none"
         val run = RunState(
             active = true,
             hp = stats.maxHp,
             maxHp = stats.maxHp,
-            stats = stats
+            stats = stats,
+            weather = chosenWeather,
+            weatherTimer = if (chosenWeather == "none") 25.0 else 45.0,
+            weatherFxFlash = if (chosenWeather == "none") 0.0 else 0.75,
+            multiplier = 1.0 + stageDef.startMultBonus,
+            gateBonus = stageDef.gateBonus,
+            gateMult = 1.0 + stageDef.gateMultBonus
         )
         state.run = run
         val selectedChaosLevel = state.meta.chaosLevel.coerceIn(0, 4)
@@ -89,9 +115,10 @@ object BridgeSystem {
             )
         )
         if (state.meta.lastSnapshots.size > 5) state.meta.lastSnapshots.removeAt(0)
+        val stageDef = worldStageDef(state.world.worldState)
         state.progression.researchPoints += run.score / 500
         state.progression.prestige.essence += run.score / 2000
-        state.idle.resources.raw += (run.score / 100).toDouble()
+        state.idle.resources.raw += (run.score / 100).toDouble() * stageDef.rawMult
         state.totalKills += run.kills
         MetaSystem.addChronicle(
             state,
@@ -142,11 +169,12 @@ object BridgeSystem {
             }
         }
         val tpl = ENEMY_ARCHETYPES[type] ?: ENEMY_ARCHETYPES.getValue("swarm")
+        val stageDef = worldStageDef(state.world.worldState)
         val chaosHp = run.chaos?.mods?.find { it.id == "enemy_hp" }?.value ?: 0.0
         val chaosDmg = run.chaos?.mods?.find { it.id == "enemy_dmg" }?.value ?: 0.0
         val ascendedHp = if (state.meta.variant == "ascended") 1.5 else 1.0
         val ascendedDmg = if (state.meta.variant == "ascended") 1.25 else 1.0
-        val hpMult = (1.0 + tier * 0.35) * (1.0 + chaosHp) * ascendedHp
+        val hpMult = (1.0 + tier * 0.35) * (1.0 + chaosHp) * ascendedHp * stageDef.enemyHpMult
 
         e.dead = false
         e.type = type
@@ -157,7 +185,7 @@ object BridgeSystem {
         e.maxHp = (tpl.hp * hpMult).roundToInt().toDouble()
         e.hp = e.maxHp
         e.speed = tpl.speed * (0.9 + Random.nextDouble() * 0.2) * (1.0 - run.enemySlow)
-        e.dmg = tpl.dmg * (1.0 + tier * 0.2) * (1.0 + chaosDmg) * ascendedDmg
+        e.dmg = tpl.dmg * (1.0 + tier * 0.2) * (1.0 + chaosDmg) * ascendedDmg * stageDef.enemyDmgMult
         e.elem = tpl.elem
         e.colorHex = tpl.colorHex
         e.xp = tpl.xp * (1.0 + tier * 0.2)
@@ -432,9 +460,10 @@ object BridgeSystem {
         run.heroX = lerp(run.heroX, run.heroTargetX, min(1.0, dt * 12.0 * run.stats.moveMult))
         run.heroX = clamp(run.heroX, BridgeLanes.ROAD_LEFT_X + 20.0, BridgeLanes.ROAD_RIGHT_X - 20.0)
 
+        val stageDef = worldStageDef(state.world.worldState)
         run.gateCd -= dt
         if (run.gateCd <= 0.0) {
-            run.gateCd = max(0.85, 2.2 - run.gateBonus * 0.55)
+            run.gateCd = max(0.85, 2.2 - (run.gateBonus + stageDef.gateBonus) * 0.55)
             spawnGate(pools)
         }
         run.spawnCd -= dt
@@ -442,7 +471,8 @@ object BridgeSystem {
             val chaosSpawnRate = run.chaos?.mods?.find { it.id == "spawn_rate" }?.value ?: 0.0
             val baseSpawnCd = 0.95 - min(0.42, run.t * 0.003) - run.swarmBonus * 0.25
             val ascendedSpawnScale = if (state.meta.variant == "ascended") 0.8 else 1.0
-            run.spawnCd = max(0.28, baseSpawnCd * (1.0 - chaosSpawnRate).coerceAtLeast(0.1) * ascendedSpawnScale)
+            val totalSpawnScale = (1.0 - chaosSpawnRate - stageDef.spawnRateBoost).coerceAtLeast(0.1)
+            run.spawnCd = max(0.28, baseSpawnCd * totalSpawnScale * ascendedSpawnScale)
             spawnEnemy(state, pools)
         }
         val chaosLv = run.chaos?.level ?: 0

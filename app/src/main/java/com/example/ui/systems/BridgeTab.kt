@@ -14,7 +14,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.CHAOS_LEVELS
 import com.example.model.CHAOS_PATRONS
-import com.example.model.WORLD_STATES
+import com.example.model.WEATHERS
+import com.example.model.WORLD_STAGE_DEFS
+import com.example.model.worldStageDef
 import com.example.ui.components.ButtonTone
 import com.example.ui.components.CyberButton
 import com.example.ui.components.KeyValRow
@@ -33,17 +35,18 @@ import kotlin.math.roundToInt
 fun BridgeTabContent(vm: GameViewModel, refreshVersion: Long = 0L) {
     val s = remember(refreshVersion) { vm.state }
     val run = s.run
+    val activeRun = run?.takeIf { it.active }
 
     SectionHeader("Run Control")
     VoidPanelCard(capDp = 22.dp, contentPadding = 12.dp, modifier = Modifier.fillMaxWidth()) {
-        if (run != null && run.active) {
-            val canEntropyBurst = run.entropy >= 50.0
-            val burstDmg = (run.entropy * 2.0).roundToInt()
-            KeyValRow("Score", run.score.toString())
-            KeyValRow("Multiplier", "×${String.format("%.2f", run.multiplier)}")
-            KeyValRow("Kills / Gate Chain", "${run.kills} / ${run.gateChain}")
-            KeyValRow("Weather", run.weather.uppercase())
-            KeyValRow("Entropy", "${run.entropy.roundToInt()}/100 (Burst ready at ≥50 -> $burstDmg AoE dmg)")
+        if (activeRun != null) {
+            val canEntropyBurst = activeRun.entropy >= 50.0
+            val burstDmg = (activeRun.entropy * 2.0).roundToInt()
+            KeyValRow("Score", activeRun.score.toString())
+            KeyValRow("Multiplier", "×${String.format("%.2f", activeRun.multiplier)}")
+            KeyValRow("Kills / Gate Chain", "${activeRun.kills} / ${activeRun.gateChain}")
+            KeyValRow("Weather", activeRun.weather.uppercase())
+            KeyValRow("Entropy", "${activeRun.entropy.roundToInt()}/100 (Burst ready at ≥50 -> $burstDmg AoE dmg)")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 CyberButton("END RUN", tone = ButtonTone.RED, modifier = Modifier.testTag("end_run_button")) {
                     vm.endRun()
@@ -99,48 +102,57 @@ fun BridgeTabContent(vm: GameViewModel, refreshVersion: Long = 0L) {
 
     SectionHeader("Weather, Anomalies, Prophecies & Modifiers")
     VoidPanelCard(capDp = 22.dp, contentPadding = 12.dp, modifier = Modifier.fillMaxWidth()) {
-        val weatherLabel = when (run?.weather) {
-            "acid" -> "ACID RAIN · DoT"
-            "emp" -> "EMP FOG · 2× BW, Slow"
-            "blackout" -> "BLACKOUT · 2× Heat"
-            else -> "CLEAR"
-        }
+        val selectedWeatherId = activeRun?.weather ?: s.meta.selectedWeather
+        val selectedWeatherDef = WEATHERS.find { it.id == selectedWeatherId } ?: WEATHERS.first()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            PillBadge(
-                text = "WEATHER: $weatherLabel",
-                status = if (run != null && run.weather != "none") false else null
-            )
-            val chaosInfo = run?.chaos
+            for (w in WEATHERS) {
+                CyberButton(
+                    text = w.name,
+                    tone = if (selectedWeatherId == w.id) ButtonTone.GREEN else ButtonTone.DEFAULT,
+                    modifier = Modifier.testTag("weather_btn_${w.id}")
+                ) { vm.setWeather(w.id) }
+            }
+        }
+        Text(
+            text = "${selectedWeatherDef.name}: ${selectedWeatherDef.desc}",
+            color = AcidLime,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val chaosInfo = activeRun?.chaos
             if (chaosInfo != null && chaosInfo.level > 0) {
                 PillBadge(
                     text = "CHAOS C${chaosInfo.level} · +${chaosInfo.level * 25}% MULT · +${String.format("%.1f", chaosInfo.level * 0.6)} ENT/s",
                     status = true
                 )
             }
-            val prop = run?.prophecy
+            val prop = activeRun?.prophecy
             if (prop != null) {
                 PillBadge("OMEN: ${prop.def.name} (${ceil(prop.timer).toInt()}s)", status = false)
             }
         }
-        if (run != null && run.anomalies.isNotEmpty()) {
+        if (activeRun != null && activeRun.anomalies.isNotEmpty()) {
             MiniNote("Active Anomalies:")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (a in run.anomalies) {
+                for (a in activeRun.anomalies) {
                     PillBadge(a.name.uppercase(), status = true)
                 }
             }
         } else {
             MiniNote("Anomalies: none active")
         }
-        if (run != null && run.modifiers.isNotEmpty()) {
-            MiniNote("Modifiers: ${run.modifiers.joinToString(", ") { "${it.name} (${it.desc})" }}")
+        if (activeRun != null && activeRun.modifiers.isNotEmpty()) {
+            MiniNote("Modifiers: ${activeRun.modifiers.joinToString(", ") { "${it.name} (${it.desc})" }}")
         } else {
             MiniNote("Modifiers: none active")
         }
-        if (run?.prophecy == null) {
+        val activeProphecy = activeRun?.prophecy
+        if (activeProphecy == null) {
             MiniNote("Prophecy: scanning bridge horizon...")
         } else {
-            MiniNote("Omen Effect: ${run.prophecy?.def?.desc}")
+            MiniNote("Omen Effect: ${activeProphecy.def.desc}")
         }
     }
 
@@ -165,10 +177,26 @@ fun BridgeTabContent(vm: GameViewModel, refreshVersion: Long = 0L) {
 
     SectionHeader("World State Matrix")
     VoidPanelCard(capDp = 22.dp, contentPadding = 12.dp, modifier = Modifier.fillMaxWidth()) {
+        val activeStage = worldStageDef(s.world.worldState)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (ws in WORLD_STATES) {
-                PillBadge(ws.uppercase(), status = if (s.world.worldState == ws) true else null)
+            for (ws in WORLD_STAGE_DEFS) {
+                CyberButton(
+                    text = ws.name.uppercase(),
+                    tone = if (s.world.worldState == ws.id) ButtonTone.GREEN else ButtonTone.DEFAULT,
+                    modifier = Modifier.testTag("world_stage_btn_${ws.id}")
+                ) { vm.setWorldState(ws.id) }
             }
+            CyberButton(
+                text = if (s.world.worldStateLocked) "🔒 LOCKED" else "⟳ AUTO SHIFT",
+                tone = if (s.world.worldStateLocked) ButtonTone.GOLD else ButtonTone.DEFAULT,
+                modifier = Modifier.testTag("world_stage_auto_btn")
+            ) { vm.toggleWorldStateAuto() }
         }
+        Text(
+            text = "${activeStage.name.uppercase()}: ${activeStage.desc}",
+            color = AcidLime,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }

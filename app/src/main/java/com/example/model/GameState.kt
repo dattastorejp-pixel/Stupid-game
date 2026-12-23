@@ -33,6 +33,7 @@ data class MetaState(
     var playtime: Double = 0.0,
     var seed: Int = 123456,
     var chaosLevel: Int = 0,
+    var selectedWeather: String = "none",
     val unlocked: MutableMap<String, Boolean> = mutableMapOf(
         "bridge" to true,
         "hero" to true,
@@ -267,7 +268,8 @@ data class WorldState(
     val bounties: MutableList<Bounty> = mutableListOf(),
     val bestiary: MutableMap<String, Int> = mutableMapOf(),
     var worldState: String = "peace",
-    var worldStateTimer: Double = 0.0
+    var worldStateTimer: Double = 0.0,
+    var worldStateLocked: Boolean = false
 )
 
 @Serializable

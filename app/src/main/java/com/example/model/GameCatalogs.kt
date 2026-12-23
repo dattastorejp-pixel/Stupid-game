@@ -255,7 +255,34 @@ val PROPHECIES = listOf(
     ProphecyDef("prop_ruin", "Omen of Ruin", "Ecology degrades faster.") { r -> r.ecologyDrain = 2.0 }
 )
 
-val WORLD_STATES = listOf("peace", "war", "plague", "prosperity", "ruin", "festival")
+data class WorldStageDef(
+    val id: String,
+    val name: String,
+    val desc: String,
+    val startMultBonus: Double = 0.0,
+    val spawnRateBoost: Double = 0.0,
+    val enemyHpMult: Double = 1.0,
+    val enemyDmgMult: Double = 1.0,
+    val xpMult: Double = 1.0,
+    val gateMultBonus: Double = 0.0,
+    val gateBonus: Double = 0.0,
+    val rawMult: Double = 1.0,
+    val ecologyDrainMult: Double = 1.0
+)
+
+val WORLD_STAGE_DEFS = listOf(
+    WorldStageDef("peace", "Peace", "Stable front: standard spawns & 0.7× ecology drain.", ecologyDrainMult = 0.7),
+    WorldStageDef("war", "War", "+25% score multiplier, +20% enemy spawn rate.", startMultBonus = 0.25, spawnRateBoost = 0.20),
+    WorldStageDef("plague", "Plague", "Enemies -15% HP, +15% XP, 1.5× ecology drain.", enemyHpMult = 0.85, xpMult = 1.15, ecologyDrainMult = 1.5),
+    WorldStageDef("prosperity", "Prosperity", "+25% gate bonus & +25% RAW resource gains.", gateMultBonus = 0.25, rawMult = 1.25),
+    WorldStageDef("ruin", "Ruin", "Enemies +20% dmg, +40% XP, 1.5× ecology drain.", enemyDmgMult = 1.20, xpMult = 1.40, ecologyDrainMult = 1.5),
+    WorldStageDef("festival", "Festival", "+25% score multiplier & +35% Gate frequency.", startMultBonus = 0.25, gateBonus = 0.35)
+)
+
+val WORLD_STATES = WORLD_STAGE_DEFS.map { it.id }
+
+fun worldStageDef(id: String): WorldStageDef =
+    WORLD_STAGE_DEFS.find { it.id == id } ?: WORLD_STAGE_DEFS.first()
 
 data class PatronDef(val id: String, val name: String, val desc: String, val elem: String)
 

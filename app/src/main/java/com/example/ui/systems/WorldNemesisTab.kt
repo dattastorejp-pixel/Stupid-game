@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.SECTORS
+import com.example.model.WORLD_STAGE_DEFS
+import com.example.model.worldStageDef
 import com.example.ui.components.ButtonTone
 import com.example.ui.components.CyberButton
 import com.example.ui.components.KeyValRow
@@ -58,7 +60,21 @@ fun WorldTabContent(vm: GameViewModel, refreshVersion: Long) {
         }
         KeyValRow("World Tier", "Tier ${w.tier} / 3 (×${String.format("%.1f", 1.0 + (w.tier - 1) * 0.5)} scaling)")
         KeyValRow("Day Time", "${String.format("%.1f", w.dayTime * 24)}h")
-        KeyValRow("World State", w.worldState.uppercase())
+        val stageDef = worldStageDef(w.worldState)
+        KeyValRow("World Stage", "${stageDef.name.uppercase()} (${if (w.worldStateLocked) "LOCKED" else "AUTO"})")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (ws in WORLD_STAGE_DEFS) {
+                CyberButton(
+                    text = ws.name.uppercase(),
+                    tone = if (w.worldState == ws.id) ButtonTone.GREEN else ButtonTone.DEFAULT
+                ) { vm.setWorldState(ws.id) }
+            }
+            CyberButton(
+                text = if (w.worldStateLocked) "🔒 LOCKED" else "⟳ AUTO",
+                tone = if (w.worldStateLocked) ButtonTone.GOLD else ButtonTone.DEFAULT
+            ) { vm.toggleWorldStateAuto() }
+        }
+        MiniNote(stageDef.desc)
         KeyValRow("Ecology Health", "${w.ecology.health.roundToInt()}/100 (Collapses at 0 -> +1 Collapse, +2 ESS)")
     }
 

@@ -1863,6 +1863,9 @@ private fun HudBadges(vm: GameViewModel, uiVersion: Long, modifier: Modifier = M
             ) {
                 HudInlinePill("${s.world.sector} T${s.world.tier}", BoneWhite, AshSlate)
                 HudInlinePill(s.world.worldState, NeonCyan, ElectricCyan)
+                if (s.meta.selectedWeather != "none") {
+                    HudInlinePill(s.meta.selectedWeather.uppercase(), SoftRed, CrimsonRed)
+                }
                 HudInlinePill(s.meta.variant, BrightViolet, SpectralViolet)
             }
         }

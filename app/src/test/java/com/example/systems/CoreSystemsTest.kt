@@ -814,7 +814,7 @@ class CoreSystemsTest {
             type = "swarm"; armor = 0.0; evasion = 0.0; dead = false
         }
         val splash = pools.enemies.acquire()!!.apply {
-            x = 500.0; y = 200.0; hp = 5.0; maxHp = 5.0
+            x = 520.0; y = 200.0; hp = 5.0; maxHp = 5.0
             speed = 0.0; w = 30.0; h = 30.0; xp = 12.0
             type = "swarm"; armor = 0.0; evasion = 0.0; dead = false
         }
@@ -897,4 +897,56 @@ class CoreSystemsTest {
         assertEquals("Fused Swarm", state.companions.cards.single().name)
     }
 
+    @Test
+    fun weatherSelectionAppliesBeforeAndDuringRun() {
+        val state = GameState()
+        val pools = FxPools()
+        assertFalse(BridgeSystem.setWeather(state, "tornado", pools))
+
+        assertTrue(BridgeSystem.setWeather(state, "emp", pools))
+        assertEquals("emp", state.meta.selectedWeather)
+
+        BridgeSystem.startRun(state, pools)
+        assertEquals("emp", state.run!!.weather)
+
+        assertTrue(BridgeSystem.setWeather(state, "blackout", pools))
+        assertEquals("blackout", state.run!!.weather)
+        assertEquals("blackout", state.meta.selectedWeather)
+
+        // Ending a run leaves state.run non-null with active == false; picking weather afterward must still update
+        BridgeSystem.endRun(state, victory = false, pools)
+        assertFalse(state.run!!.active)
+        assertTrue(BridgeSystem.setWeather(state, "acid", pools))
+        assertEquals("acid", state.meta.selectedWeather)
+        assertEquals("acid", state.run!!.weather)
+
+        BridgeSystem.startRun(state, pools)
+        assertEquals("acid", state.run!!.weather)
+    }
+
+    @Test
+    fun worldStageSelectionLocksStateAndAppliesBonuses() {
+        val state = GameState()
+        val pools = FxPools()
+        val bus = EventBus()
+
+        assertFalse(WorldSystem.setWorldState(state, "unknown_stage", pools))
+        assertTrue(WorldSystem.setWorldState(state, "festival", pools))
+        assertEquals("festival", state.world.worldState)
+        assertTrue(state.world.worldStateLocked)
+
+        // Locked World Stage must not randomly drift even when timer hits 0
+        state.world.worldStateTimer = -10.0
+        WorldSystem.tickWorld(state, 1.0, pools, bus)
+        assertEquals("festival", state.world.worldState)
+
+        // Festival applies +25% starting multiplier & +0.35 gateBonus
+        BridgeSystem.startRun(state, pools)
+        assertEquals(1.25, state.run!!.multiplier, 0.000000001)
+        assertEquals(0.35, state.run!!.gateBonus, 0.000000001)
+
+        // Toggling Auto Shift unlocks random progression again
+        WorldSystem.setWorldStateAuto(state)
+        assertFalse(state.world.worldStateLocked)
+    }
 }

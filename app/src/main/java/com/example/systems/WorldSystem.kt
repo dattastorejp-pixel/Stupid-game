@@ -12,6 +12,7 @@ import com.example.model.GameState
 import com.example.model.NemesisState
 import com.example.model.SECTORS
 import com.example.model.WORLD_STATES
+import com.example.model.worldStageDef
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -22,19 +23,22 @@ object WorldSystem {
     fun tickWorld(state: GameState, dt: Double, pools: FxPools, bus: EventBus) {
         val w = state.world
         w.dayTime = (w.dayTime + dt * 0.005) % 1.0
-        val drainMult = state.run?.ecologyDrain ?: 1.0
+        val stageDef = worldStageDef(w.worldState)
+        val drainMult = (state.run?.ecologyDrain ?: 1.0) * stageDef.ecologyDrainMult
         if (!w.ecology.collapsed) {
             w.ecology.health = clamp(w.ecology.health - dt * 0.02 * drainMult, 0.0, 100.0)
             if (w.ecology.health <= 0.0) ecologyCollapse(state, bus)
         }
-        w.worldStateTimer -= dt
-        if (w.worldStateTimer <= 0.0) {
-            w.worldStateTimer = 45.0 + Random.nextDouble() * 60.0
-            val old = w.worldState
-            w.worldState = WORLD_STATES.random()
-            if (w.worldState != old) {
-                MetaSystem.addChronicle(state, "World state shifts: $old → ${w.worldState}")
-                pools.spawnCallout(480.0, 80.0, "WORLD STATE: ${w.worldState.uppercase()}", 0xFF88CCFFL, 1.3)
+        if (!w.worldStateLocked) {
+            w.worldStateTimer -= dt
+            if (w.worldStateTimer <= 0.0) {
+                w.worldStateTimer = 45.0 + Random.nextDouble() * 60.0
+                val old = w.worldState
+                w.worldState = WORLD_STATES.random()
+                if (w.worldState != old) {
+                    MetaSystem.addChronicle(state, "World state shifts: $old → ${w.worldState}")
+                    pools.spawnCallout(BridgeLanes.ROAD_CENTER_X, 80.0, "WORLD STATE: ${w.worldState.uppercase()}", 0xFF88CCFFL, 1.3)
+                }
             }
         }
         if (w.bounties.isEmpty() && Random.nextDouble() < dt * 0.05) {
@@ -156,6 +160,29 @@ object WorldSystem {
             state.world.seed = Random.nextInt(1, 1_000_000_000)
             state.world.ecology.health = 100.0
             state.world.ecology.collapsed = false
+        }
+    }
+
+    fun setWorldState(state: GameState, worldStateId: String, pools: FxPools? = null): Boolean {
+        if (worldStateId !in WORLD_STATES) return false
+        val w = state.world
+        val changed = w.worldState != worldStateId
+        w.worldState = worldStateId
+        w.worldStateLocked = true
+        w.worldStateTimer = 90.0
+        if (changed) {
+            MetaSystem.addChronicle(state, "World stage set: ${worldStateId.uppercase()}")
+        }
+        if (state.run?.active == true && pools != null) {
+            pools.spawnCallout(BridgeLanes.ROAD_CENTER_X, 78.0, "STAGE: ${worldStateId.uppercase()}", 0xFF88CCFFL, 1.25)
+        }
+        return true
+    }
+
+    fun setWorldStateAuto(state: GameState) {
+        state.world.worldStateLocked = false
+        if (state.world.worldStateTimer <= 0.0) {
+            state.world.worldStateTimer = 45.0
         }
     }
 }
