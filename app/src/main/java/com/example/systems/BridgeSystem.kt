@@ -542,11 +542,11 @@ object BridgeSystem {
                     if (e in p.hitSet) continue
                     if (abs(p.x - e.x) < e.w / 2.0 + p.radius && abs(p.y - e.y) < e.h / 2.0 + p.radius) {
                         p.hitSet.add(e)
-                        val killed = CombatSystem.damageEnemy(state, e, p.dmg, p.elem, pools, bus)
-                        if (p.scavengeOnKill && killed) {
-                            val scavMult = 1.0 + DroneTreeSystem.computeModifiers(state).scavengeBonusMult
-                            state.idle.resources.raw += max(1.0, e.xp * 0.25 * scavMult)
-                        }
+                        CombatSystem.damageEnemy(
+                            state, e, p.dmg, p.elem, pools, bus,
+                            applyHeroModifiers = !p.companionDamage,
+                            scavengeOnKill = p.scavengeOnKill
+                        )
                         when (p.spriteKind) {
                             "gunner" -> pools.spawnBurst(p.x, p.y, size = 76.0, life = 0.32, kind = "gunner_hit")
                             "scout" -> pools.spawnBurst(p.x, p.y, size = 78.0, life = 0.32, kind = "scout_hit")
@@ -560,7 +560,11 @@ object BridgeSystem {
                             for (o in pools.enemies.items) {
                                 if (!o.active || o.dead || o === e) continue
                                 if (hypot(o.x - e.x, o.y - e.y) < p.aoe) {
-                                    CombatSystem.damageEnemy(state, o, p.dmg * 0.5, p.elem, pools, bus)
+                                    CombatSystem.damageEnemy(
+                                        state, o, p.dmg * 0.5, p.elem, pools, bus,
+                                        applyHeroModifiers = !p.companionDamage,
+                                        scavengeOnKill = p.scavengeOnKill
+                                    )
                                 }
                             }
                             pools.spawnParticles(p.x, p.y, p.colorHex, 8)
@@ -570,7 +574,11 @@ object BridgeSystem {
                             for (o in pools.enemies.items) {
                                 if (!o.active || o.dead || o === e || chained >= p.chain) continue
                                 if (hypot(o.x - e.x, o.y - e.y) < 140.0) {
-                                    CombatSystem.damageEnemy(state, o, p.dmg * 0.6, "lightning", pools, bus)
+                                    CombatSystem.damageEnemy(
+                                        state, o, p.dmg * 0.6, "lightning", pools, bus,
+                                        applyHeroModifiers = !p.companionDamage,
+                                        scavengeOnKill = p.scavengeOnKill
+                                    )
                                     pools.spawnParticles(o.x, o.y, 0xFF66FFFFL, 3, 90.0)
                                     chained++
                                 }
@@ -582,7 +590,11 @@ object BridgeSystem {
                                 if (!o.active || o.dead || o === e || o in p.hitSet || echoed >= p.echo) continue
                                 if (hypot(o.x - e.x, o.y - e.y) < 180.0) {
                                     p.hitSet.add(o)
-                                    CombatSystem.damageEnemy(state, o, p.dmg * 0.5, p.elem, pools, bus)
+                                    CombatSystem.damageEnemy(
+                                        state, o, p.dmg * 0.5, p.elem, pools, bus,
+                                        applyHeroModifiers = !p.companionDamage,
+                                        scavengeOnKill = p.scavengeOnKill
+                                    )
                                     echoed++
                                 }
                             }
