@@ -68,10 +68,10 @@ private fun droneStatLine(c: CompanionInstance): String {
 }
 
 private fun aiBehaviorSummary(ai: String): String = when (ai) {
-    "Aggressive" -> "1.25× attack dmg · targets nearest threat"
-    "Defensive" -> "0.80× attack dmg · +3 HP/s self, +0.5 HP/s hero"
-    "Support" -> "0.75× attack dmg · continuous hero & active-squad healing"
-    "Scavenge" -> "0.90× attack dmg · +25% kill XP as RAW"
+    "Aggressive" -> "1.25× attack-drone dmg · targets nearest threat"
+    "Defensive" -> "0.80× attack-drone dmg · +3 HP/s self, +0.5 HP/s hero"
+    "Support" -> "0.75× attack-drone dmg · heals hero & active squad; Medic heals +25%"
+    "Scavenge" -> "0.90× attack-drone dmg · +25% kill XP as RAW"
     else -> ai
 }
 
@@ -105,6 +105,7 @@ fun SquadTabContent(vm: GameViewModel, refreshVersion: Long) {
         KeyValRow("Sync Rate", "${comp.syncRate.roundToInt()}% (+${String.format("%.1f", comp.syncRate * 0.2)}% dmg, -${String.format("%.1f", comp.syncRate * 0.3)}% CD)")
         KeyValRow("Reboot Pulse CD", if (rebootReady) "READY" else "${String.format("%.1f", comp.rebootCd)}s / 25s")
         MiniNote("Drones intercept enemy fire with their own HP. Overcharge (5 CRF) revives & full-heals squad, sets 100% Sync, resets Pulse CD & adds +5% Bond.")
+        MiniNote("Attack damage and Scavenge bonuses apply to attacking drones; Medic uses healing directives and Bulwark uses shield timing.")
         CyberButton(
             text = if (rebootReady) "⚡ REBOOT PULSE (READY)" else "⚡ REBOOT PULSE (${String.format("%.0f", comp.rebootCd)}s)",
             tone = ButtonTone.GOLD,
