@@ -642,6 +642,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleGodmode() {
         state.meta.godmode = !state.meta.godmode
+        saveNow()
         refreshUi()
     }
 
