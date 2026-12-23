@@ -327,7 +327,8 @@ object CompanionsSystem {
                     }
                 }
                 "Support" -> {
-                    val healAmt = (if (c.heal > 0) c.heal else 1.0) * 0.2 * (1.0 + mods.healMult)
+                    val stanceHealMult = if (c.ai == "Support") 1.25 else 1.0
+                    val healAmt = (if (c.heal > 0) c.heal else 1.0) * 0.2 * (1.0 + mods.healMult) * stanceHealMult
                     val heroWasInjured = run.hp < run.stats.maxHp - 0.5
                     run.hp = min(run.stats.maxHp, run.hp + dt * healAmt)
                     val injuredAllies = mutableListOf<CompanionInstance>()
