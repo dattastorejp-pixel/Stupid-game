@@ -250,9 +250,9 @@ object CompanionsSystem {
         val run = state.run
         val comp = state.companions
         val mods = DroneTreeSystem.computeModifiers(state)
+        comp.rebootCd = (comp.rebootCd - dt).coerceAtLeast(0.0)
         if (run != null && run.active) {
             comp.syncRate = clamp(comp.syncRate + dt * 4.0 * (1.0 + mods.syncGainMult), 0.0, 100.0)
-            comp.rebootCd = (comp.rebootCd - dt).coerceAtLeast(0.0)
         } else {
             comp.syncRate = clamp(comp.syncRate - dt * 2.0, 0.0, 100.0)
         }
@@ -311,7 +311,7 @@ object CompanionsSystem {
             if (c.ai == "Support" && c.role != "Support") {
                 val supportHeal = (if (c.heal > 0.0) c.heal else 1.0) * dt * 0.15 * (1.0 + mods.healMult)
                 run.hp = min(run.stats.maxHp, run.hp + supportHeal)
-                for (ally in comp.roster) {
+                for (ally in activeRoster) {
                     if (ally.uid != c.uid && ally.alive) ally.hp = min(ally.maxHp, ally.hp + dt * 0.8 * (1.0 + mods.healMult))
                 }
             }
@@ -463,12 +463,14 @@ object CompanionsSystem {
                                     p.sourceEnemy = null
                                     p.spriteKind = if (c.id == "hybrid") "gunner" else c.id
                                     p.scavengeOnKill = (c.ai == "Scavenge")
+                                    p.companionDamage = true
                                 }
                             } else {
-                                val killed = CombatSystem.damageEnemy(state, nearest, dmg, "physical", pools, bus)
-                                if (killed && c.ai == "Scavenge") {
-                                    state.idle.resources.raw += max(1.0, nearest.xp * 0.25 * (1.0 + mods.scavengeBonusMult))
-                                }
+                                CombatSystem.damageEnemy(
+                                    state, nearest, dmg, "physical", pools, bus,
+                                    applyHeroModifiers = false,
+                                    scavengeOnKill = c.ai == "Scavenge"
+                                )
                             }
                             c.fireFlash = when (c.id) {
                                 "orbital" -> 0.50
@@ -500,11 +502,12 @@ object CompanionsSystem {
             if (c.id == "scout" && !c.evolved && c.bond >= 60.0) {
                 c.evolved = true
                 val roll = Random.nextDouble()
-                when {
-                    roll < 0.33 -> { c.name = "Striker"; c.dmg = 6.0 }
-                    roll < 0.66 -> { c.name = "Hunter"; c.dmg = 9.0; c.rate = 0.7 }
-                    else -> { c.name = "Sniper"; c.dmg = 16.0; c.rate = 1.0 }
+                val evolution = when {
+                    roll < 0.33 -> "Striker"
+                    roll < 0.66 -> "Hunter"
+                    else -> "Sniper"
                 }
+                evolveScout(c, evolution)
                 pools.spawnCallout(480.0, 200.0, "SCOUT EVOLVED: ${c.name}", 0xFFFFCC88L, 1.4)
             }
         }
@@ -554,6 +557,25 @@ object CompanionsSystem {
         AudioEngine.fanfare()
         pools.spawnShockwave(run?.heroX ?: 480.0, 512.0, 150.0, 0xFFB8FF3BL, 3.5, 0.38)
         pools.spawnCallout(run?.heroX ?: 480.0, 460.0, "REBOOT PULSE!", 0xFF66CCFFL, 1.5)
+        return true
+    }
+
+    fun evolveScout(c: CompanionInstance, evolution: String): Boolean {
+        if (c.id != "scout" || c.evolved) return false
+        val (name, baseDmg, baseRate) = when (evolution) {
+            "Striker" -> Triple("Striker", 6.0, 1.0)
+            "Hunter" -> Triple("Hunter", 9.0, 0.7)
+            "Sniper" -> Triple("Sniper", 16.0, 1.0)
+            else -> return false
+        }
+        c.name = name
+        c.dmg = baseDmg
+        c.rate = baseRate
+        repeat((c.level - 1).coerceAtLeast(0)) {
+            c.dmg = c.dmg * 1.20 + 0.5
+            if (c.rate > 0.18) c.rate = (c.rate * 0.96).coerceAtLeast(0.18)
+        }
+        c.evolved = true
         return true
     }
 
