@@ -66,6 +66,7 @@ class Projectile : Poolable {
     var sourceEnemy: Enemy? = null
     var spriteKind: String = ""
     var scavengeOnKill: Boolean = false
+    var companionDamage: Boolean = false
 }
 
 class Enemy : Poolable {
