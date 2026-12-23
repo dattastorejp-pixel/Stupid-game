@@ -851,6 +851,17 @@ class CoreSystemsTest {
         assertTrue(WorldSystem.fuseCards(state, "swarm", "elite", FxPools()))
         assertEquals(1, state.companions.cards.size)
         assertEquals(7, state.companions.cards.single().count)
+
+        state.companions.cards.add(EnemyCard(id = "brute", name = "Brute", count = 2))
+        assertTrue(WorldSystem.fuseCards(state, "swarm", "brute", FxPools()))
+        val fused = state.companions.cards.single()
+        assertEquals(9, fused.count)
+        assertTrue(fused.fused)
+        assertEquals("Fused Swarm", fused.name)
+
+        state.companions.cards.add(EnemyCard(id = "assassin", name = "Assassin", count = 1))
+        assertTrue(WorldSystem.fuseCards(state, "swarm", "assassin", FxPools()))
+        assertEquals("Fused Swarm", state.companions.cards.single().name)
     }
 
 }
