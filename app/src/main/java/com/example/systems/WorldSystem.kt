@@ -98,7 +98,7 @@ object WorldSystem {
         val ib = cards.indexOfFirst { it.id == b }
         if (ia < 0 || ib < 0 || ia == ib) return false
         val c = cards[ia]
-        c.count++
+        c.count += cards[ib].count.coerceAtLeast(1)
         cards.removeAt(ib)
         if (c.count >= 3) {
             c.fused = true
