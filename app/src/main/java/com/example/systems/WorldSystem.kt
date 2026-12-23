@@ -100,7 +100,7 @@ object WorldSystem {
         val c = cards[ia]
         c.count += cards[ib].count.coerceAtLeast(1)
         cards.removeAt(ib)
-        if (c.count >= 3) {
+        if (c.count >= 3 && !c.fused) {
             c.fused = true
             c.name = "Fused ${c.name}"
             c.elem = "true"
