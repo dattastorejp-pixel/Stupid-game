@@ -57,13 +57,15 @@ object CombatSystem {
         raw: Double,
         elem: String,
         pools: FxPools,
-        bus: EventBus
+        bus: EventBus,
+        applyHeroModifiers: Boolean = true,
+        scavengeOnKill: Boolean = false
     ): Boolean {
         val run = state.run ?: return false
         if (!e.active || e.dead || e.hp <= 0.0) return false
         val s = run.stats
-        var dmg = raw * (s.elemMult[elem] ?: 1.0) * s.dmgMult
-        val crit = Random.nextDouble() < s.crit
+        var dmg = if (applyHeroModifiers) raw * (s.elemMult[elem] ?: 1.0) * s.dmgMult else raw
+        val crit = applyHeroModifiers && Random.nextDouble() < s.crit
         if (crit) dmg *= 2.0
         if (e.evasion > 0.0 && Random.nextDouble() < e.evasion) {
             pools.spawnDamageNumber(e.x, e.y, "MISS", 0xFFAAAAAAL)
@@ -124,6 +126,10 @@ object CombatSystem {
         val killed = e.hp <= 0.0
         if (killed) {
             killEnemy(state, e, pools, bus)
+            if (scavengeOnKill) {
+                val scavMult = 1.0 + DroneTreeSystem.computeModifiers(state).scavengeBonusMult
+                state.idle.resources.raw += max(1.0, e.xp * 0.25 * scavMult)
+            }
         } else {
             bus.emit(GameEvent.CombatDamage(e.type, false))
         }
