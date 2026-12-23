@@ -96,7 +96,7 @@ object CombatSystem {
                         if (hypot(o.x - e.x, o.y - e.y) < reaction.aoe) {
                             o.hp -= dmg * 0.5
                             o.hitFlash = 0.12
-                            if (o.hp <= 0.0) killEnemy(state, o, pools, bus)
+                            if (o.hp <= 0.0) killEnemy(state, o, pools, bus, scavengeOnKill)
                         }
                     }
                 }
@@ -125,11 +125,7 @@ object CombatSystem {
         )
         val killed = e.hp <= 0.0
         if (killed) {
-            killEnemy(state, e, pools, bus)
-            if (scavengeOnKill) {
-                val scavMult = 1.0 + DroneTreeSystem.computeModifiers(state).scavengeBonusMult
-                state.idle.resources.raw += max(1.0, e.xp * 0.25 * scavMult)
-            }
+            killEnemy(state, e, pools, bus, scavengeOnKill)
         } else {
             bus.emit(GameEvent.CombatDamage(e.type, false))
         }
@@ -167,10 +163,14 @@ object CombatSystem {
         }
     }
 
-    fun killEnemy(state: GameState, e: Enemy, pools: FxPools, bus: EventBus) {
+    fun killEnemy(state: GameState, e: Enemy, pools: FxPools, bus: EventBus, scavengeOnKill: Boolean = false) {
         if (e.dead) return
         e.dead = true
         val run = state.run ?: return
+        if (scavengeOnKill) {
+            val scavMult = 1.0 + DroneTreeSystem.computeModifiers(state).scavengeBonusMult
+            state.idle.resources.raw += max(1.0, e.xp * 0.25 * scavMult)
+        }
         run.kills++
         run.killsStreak++
         run.killsStreakTimer = 2.5
