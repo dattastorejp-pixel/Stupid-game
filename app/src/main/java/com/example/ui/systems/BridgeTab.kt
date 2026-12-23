@@ -97,14 +97,51 @@ fun BridgeTabContent(vm: GameViewModel, refreshVersion: Long = 0L) {
         MiniNote("Grants a 30s 3× damage + 2× fire rate buff, full heal, and resets weapon Heat to 0%.")
     }
 
-    SectionHeader("Anomalies, Prophecies & Modifiers")
+    SectionHeader("Weather, Anomalies, Prophecies & Modifiers")
     VoidPanelCard(capDp = 22.dp, contentPadding = 12.dp, modifier = Modifier.fillMaxWidth()) {
-        val anomaliesText = run?.anomalies?.joinToString(", ") { "${it.name} (${it.desc})" }?.ifEmpty { "none" } ?: "none"
-        val prophecyText = run?.prophecy?.let { "${it.def.name} (${ceil(it.timer).toInt()}s) — ${it.def.desc}" } ?: "none"
-        val modifiersText = run?.modifiers?.joinToString(", ") { "${it.name} (${it.desc})" }?.ifEmpty { "none" } ?: "none"
-        MiniNote("Anomalies: $anomaliesText")
-        MiniNote("Prophecy: $prophecyText")
-        MiniNote("Modifiers: $modifiersText")
+        val weatherLabel = when (run?.weather) {
+            "acid" -> "ACID RAIN · DoT"
+            "emp" -> "EMP FOG · 2× BW, Slow"
+            "blackout" -> "BLACKOUT · 2× Heat"
+            else -> "CLEAR"
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            PillBadge(
+                text = "WEATHER: $weatherLabel",
+                status = if (run != null && run.weather != "none") false else null
+            )
+            val chaosInfo = run?.chaos
+            if (chaosInfo != null && chaosInfo.level > 0) {
+                PillBadge(
+                    text = "CHAOS C${chaosInfo.level} · +${chaosInfo.level * 25}% MULT · +${String.format("%.1f", chaosInfo.level * 0.6)} ENT/s",
+                    status = true
+                )
+            }
+            val prop = run?.prophecy
+            if (prop != null) {
+                PillBadge("OMEN: ${prop.def.name} (${ceil(prop.timer).toInt()}s)", status = false)
+            }
+        }
+        if (run != null && run.anomalies.isNotEmpty()) {
+            MiniNote("Active Anomalies:")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (a in run.anomalies) {
+                    PillBadge(a.name.uppercase(), status = true)
+                }
+            }
+        } else {
+            MiniNote("Anomalies: none active")
+        }
+        if (run != null && run.modifiers.isNotEmpty()) {
+            MiniNote("Modifiers: ${run.modifiers.joinToString(", ") { "${it.name} (${it.desc})" }}")
+        } else {
+            MiniNote("Modifiers: none active")
+        }
+        if (run?.prophecy == null) {
+            MiniNote("Prophecy: scanning bridge horizon...")
+        } else {
+            MiniNote("Omen Effect: ${run.prophecy?.def?.desc}")
+        }
     }
 
     SectionHeader("Chaos Patrons (+30% Elemental Bias)")

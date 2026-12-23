@@ -101,6 +101,7 @@ class Enemy : Poolable {
     var dead: Boolean = false
     var eliteName: String = ""
     var hitFlash: Double = 0.0
+    var fireFlash: Double = 0.0
 }
 
 class Gate : Poolable {

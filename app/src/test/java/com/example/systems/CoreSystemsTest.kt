@@ -549,4 +549,205 @@ class CoreSystemsTest {
         )
         assertTrue("Scout should trigger lock-on/ping fireFlash", scout.fireFlash > 0.24)
     }
+
+    @Test
+    fun sniperFiresPiercingRailgunProjectiles() {
+        val state = GameState(run = RunState(active = true))
+        val pools = FxPools()
+        val bus = EventBus()
+        state.idle.resources.raw = 200.0
+        state.idle.resources.refined = 50.0
+        state.idle.resources.crafted = 10.0
+
+        val sniper = CompanionsSystem.recruitCompanion(state, "sniper")!!
+        state.companions.active.add(sniper.uid)
+        sniper.fireCd = 0.0
+
+        val enemy = pools.enemies.acquire()!!
+        enemy.x = 480.0
+        enemy.y = 200.0
+        enemy.hp = 100.0
+        enemy.maxHp = 100.0
+        enemy.dead = false
+
+        CompanionsSystem.tickCompanions(state, 0.05, pools, bus)
+
+        val shot = pools.projectiles.items.find { it.active && it.spriteKind == "sniper" && it.owner == "player" }
+        assertNotNull("Sniper should fire a sniper sprite projectile", shot)
+        assertTrue("Sniper railgun shot should have natural pierce", shot!!.pierce >= 1)
+        assertTrue("Sniper should trigger charge/blast fireFlash", sniper.fireFlash > 0.24)
+    }
+
+    @Test
+    fun hybridFiresProjectilesAndRaisesEnergyBuckler() {
+        val state = GameState(run = RunState(active = true))
+        val pools = FxPools()
+        val bus = EventBus()
+        state.idle.resources.raw = 200.0
+        state.idle.resources.refined = 50.0
+
+        val hybrid = CompanionsSystem.recruitCompanion(state, "hybrid")!!
+        state.companions.active.add(hybrid.uid)
+        hybrid.fireCd = 0.0
+
+        val enemy = pools.enemies.acquire()!!
+        enemy.x = 480.0
+        enemy.y = 220.0
+        enemy.hp = 100.0
+        enemy.maxHp = 100.0
+        enemy.dead = false
+
+        CompanionsSystem.tickCompanions(state, 0.05, pools, bus)
+
+        assertTrue(
+            "Hybrid should fire a pooled projectile",
+            pools.projectiles.items.any { it.active && it.sourceWeapon == "hybrid" && it.owner == "player" }
+        )
+        assertTrue("Hybrid should activate fireFlash/buckler on firing", hybrid.fireFlash > 0.24)
+
+        val beforeHp = hybrid.hp
+        CompanionsSystem.damageCompanion(state, hybrid, 40.0, pools)
+        assertEquals(beforeHp - 26.0, hybrid.hp, 0.000000001)
+    }
+
+    @Test
+    fun orbitalPlatformFiresAoeOrbitalLanceProjectiles() {
+        val state = GameState(run = RunState(active = true))
+        val pools = FxPools()
+        val bus = EventBus()
+        state.idle.resources.raw = 200.0
+        state.idle.resources.refined = 50.0
+        state.idle.resources.crafted = 20.0
+
+        val orbital = CompanionsSystem.recruitCompanion(state, "orbital")!!
+        state.companions.active.add(orbital.uid)
+        orbital.fireCd = 0.0
+
+        val enemy = pools.enemies.acquire()!!
+        enemy.x = 480.0
+        enemy.y = 200.0
+        enemy.hp = 100.0
+        enemy.maxHp = 100.0
+        enemy.dead = false
+
+        CompanionsSystem.tickCompanions(state, 0.05, pools, bus)
+
+        val shot = pools.projectiles.items.find { it.active && it.spriteKind == "orbital" && it.owner == "player" }
+        assertNotNull("Orbital Platform should fire an orbital sprite projectile", shot)
+        assertTrue("Orbital lance projectile should deal AoE splash damage", shot!!.aoe > 0.0)
+        assertTrue("Orbital Platform should trigger ring charge/blast fireFlash", orbital.fireFlash > 0.26)
+    }
+
+    @Test
+    fun enemyFiringTriggersAndDecaysFireFlash() {
+        val state = GameState(run = RunState(active = true, spawnCd = 99.0, gateCd = 99.0))
+        val pools = FxPools()
+        val bus = EventBus()
+
+        val enemy = pools.enemies.acquire()!!
+        enemy.type = "commander"
+        enemy.x = 400.0
+        enemy.y = 200.0
+        enemy.hp = 200.0
+        enemy.maxHp = 200.0
+        enemy.speed = 0.0
+        enemy.fireCd = 0.01
+        enemy.fireFlash = 0.0
+        enemy.dead = false
+
+        BridgeSystem.tickBridge(state, 0.05, pools, bus)
+        assertTrue("Enemy should trigger fireFlash when shooting", enemy.fireFlash > 0.0)
+        val afterShot = enemy.fireFlash
+
+        BridgeSystem.tickBridge(state, 0.10, pools, bus)
+        assertTrue("Enemy fireFlash should decay over time", enemy.fireFlash < afterShot)
+    }
+
+    @Test
+    fun spawnsLockToFourBridgeLanesAndGatesSpanOneFullLane() {
+        val state = GameState(run = RunState(active = true, spawnCd = 0.0, gateCd = 0.0, bossCd = 999.0))
+        val pools = FxPools()
+        val bus = EventBus()
+
+        val validCenters = (0 until BridgeLanes.LANE_COUNT).map { BridgeLanes.laneCenter(it) }
+        repeat(6) {
+            state.run!!.spawnCd = 0.0
+            state.run!!.gateCd = 0.0
+            BridgeSystem.tickBridge(state, 0.01, pools, bus)
+        }
+
+        val enemies = pools.enemies.items.filter { it.active && !it.isBoss }
+        assertTrue("Enemies should have spawned", enemies.isNotEmpty())
+        for (e in enemies) {
+            assertTrue("Enemy x=${e.x} must sit on one of 4 lane centers $validCenters", validCenters.any { kotlin.math.abs(it - e.x) < 0.001 })
+            assertTrue("Enemy should start near bridge horizon crest", e.y < 20.0)
+        }
+
+        val gates = pools.gates.items.filter { it.active }
+        assertTrue("Gates should have spawned", gates.isNotEmpty())
+        for (g in gates) {
+            assertTrue("Gate x=${g.x} must sit on one of 4 lane centers $validCenters", validCenters.any { kotlin.math.abs(it - g.x) < 0.001 })
+            assertEquals("Gate width should equal exactly 1 road lane", BridgeLanes.LANE_WIDTH, g.w, 0.001)
+            assertTrue("Gate should start near bridge horizon crest", g.y < 40.0)
+        }
+    }
+
+    @Test
+    fun prophecyNeverOverwritesActiveOmenAndTriggersWithEntropySpark() {
+        val state = GameState(run = RunState(active = true, spawnCd = 99.0, gateCd = 99.0, bossCd = 999.0))
+        val pools = FxPools()
+        val bus = EventBus()
+
+        val first = MetaSystem.rollProphecy(state, pools)
+        assertNotNull(first)
+        // Must not overwrite active prophecy mid-countdown
+        assertNull(MetaSystem.rollProphecy(state, pools))
+
+        state.run!!.prophecy!!.timer = 0.01
+        state.run!!.entropy = 10.0
+        CombatSystem.tickCombat(state, 0.05, pools, bus)
+
+        assertNull(state.run!!.prophecy)
+        assertTrue("Firing a prophecy should grant +18 entropy burst", state.run!!.entropy >= 27.5)
+    }
+
+    @Test
+    fun anomaliesGrantEntropyResetCooldownAndDeduplicateEntries() {
+        val state = GameState(run = RunState(active = true, entropy = 0.0))
+        val pools = FxPools()
+        MetaSystem.rollChaos(state, 3)
+
+        val a1 = MetaSystem.rollAnomaly(state, pools)
+        assertNotNull(a1)
+        assertTrue("Anomaly should grant +12 entropy", state.run!!.entropy >= 12.0)
+        assertTrue("Chaos C3 should shorten anomalyCooldown below base 32s", state.run!!.anomalyCooldown <= 24.0)
+
+        repeat(10) { MetaSystem.rollAnomaly(state, pools) }
+        val uniqueIds = state.run!!.anomalies.map { it.id }.toSet()
+        assertEquals("Run anomalies list should not hold duplicate IDs", uniqueIds.size, state.run!!.anomalies.size)
+        assertTrue(state.run!!.anomalies.size <= 6)
+    }
+
+    @Test
+    fun chaosScalesPassiveEntropyAndPreventsDuplicateBossSpawn() {
+        val calmState = GameState(run = RunState(active = true, spawnCd = 99.0, gateCd = 99.0, bossCd = 0.0))
+        val calmPools = FxPools()
+        val bus = EventBus()
+        BridgeSystem.tickBridge(calmState, 0.1, calmPools, bus)
+        val firstBoss = calmState.run!!.boss
+        assertNotNull("Boss should spawn reliably when bossCd hits 0", firstBoss)
+
+        // With active boss alive, hitting bossCd <= 0 must not spawn a second boss
+        calmState.run!!.bossCd = -5.0
+        BridgeSystem.tickBridge(calmState, 0.1, calmPools, bus)
+        assertEquals(1, calmPools.enemies.items.count { it.active && it.isBoss })
+
+        // Compare passive entropy rate: C4 vs C0
+        val c0 = GameState(run = RunState(active = true, entropy = 0.0))
+        val c4 = GameState(run = RunState(active = true, entropy = 0.0))
+        MetaSystem.rollChaos(c4, 4)
+        CombatSystem.tickCombat(c0, 1.0, FxPools(), bus)
+        CombatSystem.tickCombat(c4, 1.0, FxPools(), bus)
+        assertTrue("Chaos C4 should generate entropy faster than C0 (${c4.run!!.entropy} vs ${c0.run!!.entropy})", c4.run!!.entropy > c0.run!!.entropy + 2.0)
+    }
 }

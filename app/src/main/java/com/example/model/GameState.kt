@@ -455,7 +455,10 @@ data class RunState(
     var ecologyDrain: Double = 1.0,
     var enemySlow: Double = 0.0,
     var adBuffTimer: Double = 0.0,
-    var adBuffActive: Boolean = false
+    var adBuffActive: Boolean = false,
+    var anomalyCooldown: Double = 18.0,
+    var prophecyCooldown: Double = 26.0,
+    var weatherFxFlash: Double = 0.0
 )
 
 data class ActiveProphecy(

@@ -22,6 +22,28 @@ import kotlin.random.Random
 const val LOGICAL_W = 960.0
 const val LOGICAL_H = 600.0
 
+/**
+ * 4-lane bridge geometry in logical space (road spans x=80..880, centered at 480).
+ * Every regular enemy and gate spawns on one of these 4 exact lane centers at y=0 (far bridge crest).
+ */
+object BridgeLanes {
+    const val LANE_COUNT = 4
+    const val LANE_WIDTH = 200.0
+    const val ROAD_CENTER_X = LOGICAL_W / 2.0
+    const val ROAD_LEFT_X = ROAD_CENTER_X - (LANE_COUNT * LANE_WIDTH) / 2.0   // 80.0
+    const val ROAD_RIGHT_X = ROAD_CENTER_X + (LANE_COUNT * LANE_WIDTH) / 2.0  // 880.0
+    const val HERO_Y = 520.0
+
+    fun laneCenter(lane: Int): Double {
+        val clamped = lane.coerceIn(0, LANE_COUNT - 1)
+        return ROAD_LEFT_X + (clamped + 0.5) * LANE_WIDTH
+    }
+
+    fun nearestLane(x: Double): Int {
+        return ((x - ROAD_LEFT_X) / LANE_WIDTH).toInt().coerceIn(0, LANE_COUNT - 1)
+    }
+}
+
 object BridgeSystem {
     fun startRun(state: GameState, pools: FxPools) {
         val stats = BuildSystem.computeStats(state)
@@ -130,8 +152,8 @@ object BridgeSystem {
         e.type = type
         e.w = tpl.w
         e.h = tpl.h
-        e.x = 80.0 + Random.nextDouble() * (LOGICAL_W - 160.0)
-        e.y = -40.0
+        e.x = BridgeLanes.laneCenter(Random.nextInt(BridgeLanes.LANE_COUNT))
+        e.y = 0.0
         e.maxHp = (tpl.hp * hpMult).roundToInt().toDouble()
         e.hp = e.maxHp
         e.speed = tpl.speed * (0.9 + Random.nextDouble() * 0.2) * (1.0 - run.enemySlow)
@@ -157,15 +179,13 @@ object BridgeSystem {
         e.affixes.clear()
         e.eliteName = ""
         e.hitFlash = 0.0
+        e.fireFlash = 0.0
 
         if (Random.nextDouble() < 0.15 + tier * 0.05) {
             val af = AFFIXES.random()
             af.apply(e)
             e.affixes.add(af.id)
             e.eliteName = af.name
-        }
-        if (run.bossCd <= 0.0 && Random.nextDouble() < 0.5) {
-            spawnBoss(state, pools)
         }
         val nem = state.world.nemesis
         if (nem != null && Random.nextDouble() < 0.02) {
@@ -190,8 +210,8 @@ object BridgeSystem {
         e.type = "commander"
         e.w = 90.0
         e.h = 90.0
-        e.x = LOGICAL_W / 2.0
-        e.y = -80.0
+        e.x = BridgeLanes.ROAD_CENTER_X
+        e.y = 0.0
         val chaosHp = run.chaos?.mods?.find { it.id == "enemy_hp" }?.value ?: 0.0
         val chaosDmg = run.chaos?.mods?.find { it.id == "enemy_dmg" }?.value ?: 0.0
         val ascendedHp = if (state.meta.variant == "ascended") 1.5 else 1.0
@@ -221,6 +241,7 @@ object BridgeSystem {
         e.affixes.clear()
         e.eliteName = if (isParadox) "PARADOX BOSS" else "BOSS"
         e.hitFlash = 0.0
+        e.fireFlash = 0.0
         run.boss = e
         run.bossCd = 70.0
         pools.spawnCallout(
@@ -243,10 +264,16 @@ object BridgeSystem {
             else -> "encrypted"
         }
         g.kind = kind
-        g.x = 100.0 + Random.nextDouble() * (LOGICAL_W - 200.0)
-        g.y = -60.0
-        g.w = 96.0
-        g.h = 56.0
+        val occupiedNearTop = pools.gates.items
+            .filter { it.active && it.y < 140.0 }
+            .map { BridgeLanes.nearestLane(it.x) }
+            .toSet()
+        val openLanes = (0 until BridgeLanes.LANE_COUNT).filter { it !in occupiedNearTop }
+        val lane = if (openLanes.isNotEmpty()) openLanes.random() else Random.nextInt(BridgeLanes.LANE_COUNT)
+        g.x = BridgeLanes.laneCenter(lane)
+        g.y = 0.0
+        g.w = BridgeLanes.LANE_WIDTH
+        g.h = 68.0
         g.applied = false
         g.decrypted = kind != "encrypted"
         g.hp = if (kind == "encrypted") 30.0 else 0.0
@@ -271,6 +298,8 @@ object BridgeSystem {
         g.applied = true
         run.gateChain++
         run.gateChainTimer = 2.5
+        val chaosLv = run.chaos?.level ?: 0
+        run.entropy = clamp(run.entropy + (if (chaosLv >= 2) 4.0 else 2.0), 0.0, 100.0)
         val chainMult = 1.0 + run.gateChain * 0.1
         val valNum = g.value * chainMult * run.gateMult
         if (g.doubleCross) {
@@ -400,33 +429,56 @@ object BridgeSystem {
         run.speed = 200.0 + min(420.0, run.t * 4.0) + (state.world.tier - 1) * 40.0
         run.distance += run.speed * dt
         run.heroX = lerp(run.heroX, run.heroTargetX, min(1.0, dt * 12.0 * run.stats.moveMult))
-        run.heroX = clamp(run.heroX, 40.0, LOGICAL_W - 40.0)
+        run.heroX = clamp(run.heroX, BridgeLanes.ROAD_LEFT_X + 20.0, BridgeLanes.ROAD_RIGHT_X - 20.0)
 
         run.gateCd -= dt
         if (run.gateCd <= 0.0) {
-            run.gateCd = 0.9 - run.gateBonus * 0.3
+            run.gateCd = max(0.85, 2.2 - run.gateBonus * 0.55)
             spawnGate(pools)
         }
         run.spawnCd -= dt
         if (run.spawnCd <= 0.0) {
             val chaosSpawnRate = run.chaos?.mods?.find { it.id == "spawn_rate" }?.value ?: 0.0
-            val baseSpawnCd = 0.55 - min(0.3, run.t * 0.002) - run.swarmBonus * 0.2
+            val baseSpawnCd = 0.95 - min(0.42, run.t * 0.003) - run.swarmBonus * 0.25
             val ascendedSpawnScale = if (state.meta.variant == "ascended") 0.8 else 1.0
-            run.spawnCd = max(0.18, baseSpawnCd * (1.0 - chaosSpawnRate).coerceAtLeast(0.1) * ascendedSpawnScale)
+            run.spawnCd = max(0.28, baseSpawnCd * (1.0 - chaosSpawnRate).coerceAtLeast(0.1) * ascendedSpawnScale)
             spawnEnemy(state, pools)
         }
-        run.bossCd -= dt
+        val chaosLv = run.chaos?.level ?: 0
+        val bossAlive = run.boss?.let { it.active && !it.dead } == true
+        if (!bossAlive) {
+            run.bossCd -= dt
+            if (run.bossCd <= 0.0) {
+                spawnBoss(state, pools)
+            }
+        }
+        if (run.weatherFxFlash > 0.0) {
+            run.weatherFxFlash = max(0.0, run.weatherFxFlash - dt)
+        }
         run.weatherTimer -= dt
         if (run.weatherTimer <= 0.0) {
             run.weatherTimer = 25.0 + Random.nextDouble() * 20.0
             val w = WEATHERS.random()
             if (w.id != run.weather) {
                 run.weather = w.id
-                pools.spawnCallout(LOGICAL_W / 2.0, 60.0, "WEATHER: ${w.name}", 0xFF88CCFFL, 1.2)
+                run.weatherFxFlash = if (w.id == "none") 0.0 else 0.75
+                pools.spawnCallout(BridgeLanes.ROAD_CENTER_X, 92.0, "WEATHER: ${w.name}", 0xFF88CCFFL, 1.2)
+            }
+        } else if (run.weather == "emp" && Random.nextDouble() < dt * 0.22) {
+            run.weatherFxFlash = max(run.weatherFxFlash, 0.35)
+        }
+
+        val paceMult = 1.0 + chaosLv * 0.15
+        run.anomalyCooldown -= dt * paceMult
+        if (run.anomalyCooldown <= 0.0) {
+            MetaSystem.rollAnomaly(state, pools)
+        }
+        if (run.prophecy == null) {
+            run.prophecyCooldown -= dt * paceMult
+            if (run.prophecyCooldown <= 0.0) {
+                MetaSystem.rollProphecy(state, pools)
             }
         }
-        if (Random.nextDouble() < dt * 0.03) MetaSystem.rollAnomaly(state, pools)
-        if (Random.nextDouble() < dt * 0.02) MetaSystem.rollProphecy(state, pools)
 
         val h = state.hero
         val w = h.weapons.getOrNull(h.activeWeapon)
@@ -498,6 +550,11 @@ object BridgeSystem {
                         when (p.spriteKind) {
                             "gunner" -> pools.spawnBurst(p.x, p.y, size = 76.0, life = 0.32, kind = "gunner_hit")
                             "scout" -> pools.spawnBurst(p.x, p.y, size = 78.0, life = 0.32, kind = "scout_hit")
+                            "sniper" -> pools.spawnBurst(p.x, p.y, size = 94.0, life = 0.36, kind = "sniper_hit")
+                            "orbital" -> {
+                                pools.spawnBurst(p.x, p.y, size = 128.0, life = 0.38, kind = "orbital_hit")
+                                pools.spawnShockwave(p.x, p.y, 72.0, 0xFF66FFFFL, 2.5, 0.32)
+                            }
                         }
                         if (p.aoe > 0.0) {
                             for (o in pools.enemies.items) {
@@ -546,6 +603,8 @@ object BridgeSystem {
                         when (p.spriteKind) {
                             "gunner" -> pools.spawnBurst(p.x, p.y, size = 60.0, life = 0.28, kind = "gunner_hit")
                             "scout" -> pools.spawnBurst(p.x, p.y, size = 62.0, life = 0.28, kind = "scout_hit")
+                            "sniper" -> pools.spawnBurst(p.x, p.y, size = 76.0, life = 0.32, kind = "sniper_hit")
+                            "orbital" -> pools.spawnBurst(p.x, p.y, size = 96.0, life = 0.32, kind = "orbital_hit")
                             else -> pools.spawnParticles(p.x, p.y, 0xFFFFCC66L, 3)
                         }
                         if (g.hp <= 0.0) {
@@ -592,10 +651,7 @@ object BridgeSystem {
             }
             val incapacitated = e.freeze > 0.0 || e.stun > 0.0
             if (!incapacitated) {
-                e.y += e.speed * dt * (if (e.isBoss) 0.5 else 1.0)
-                if (state.meta.variant == "dream") {
-                    e.x += kotlin.math.sin(run.t * 1.7 + e.y * 0.02) * 28.0 * dt
-                }
+                e.y += e.speed * dt * (if (e.isBoss) 0.22 else 0.42)
             }
             e.stateTimer -= dt
             if (e.stateTimer <= 0.0) {
@@ -605,13 +661,16 @@ object BridgeSystem {
                     else -> "advance"
                 }
             }
-            if (!incapacitated && e.state == "flank") {
-                e.x += kotlin.math.sin(e.y * 0.02 + e.x * 0.01) * 40.0 * dt
+            e.x = if (e.isBoss) {
+                BridgeLanes.ROAD_CENTER_X
+            } else {
+                BridgeLanes.laneCenter(BridgeLanes.nearestLane(e.x))
             }
-            e.x = clamp(e.x, 40.0, LOGICAL_W - 40.0)
+            if (e.fireFlash > 0.0) e.fireFlash = max(0.0, e.fireFlash - dt)
             e.fireCd -= dt
             if (!incapacitated && e.fireCd <= 0.0 && e.y > 40.0 && e.y < 500.0) {
                 e.fireCd = (if (e.isBoss) 0.7 else 1.6) + Random.nextDouble() * 1.5
+                e.fireFlash = 0.28
                 val p = pools.projectiles.acquire()
                 if (p != null) {
                     p.x = e.x
@@ -656,12 +715,12 @@ object BridgeSystem {
 
         for (g in pools.gates.items) {
             if (!g.active) continue
-            g.y += run.speed * dt * 0.9
+            g.y += run.speed * dt * 0.26
             if (g.y > LOGICAL_H + 80.0) {
                 pools.gates.release(g)
                 continue
             }
-            if (!g.applied && abs(g.x - run.heroX) < g.w / 2.0 + 24.0 && abs(g.y - 520.0) < g.h / 2.0 + 24.0) {
+            if (!g.applied && abs(g.x - run.heroX) < g.w * 0.48 && abs(g.y - BridgeLanes.HERO_Y) < g.h / 2.0 + 24.0) {
                 if (g.decrypted) {
                     applyGate(state, g, pools)
                 } else {

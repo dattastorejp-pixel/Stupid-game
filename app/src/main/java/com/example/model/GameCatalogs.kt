@@ -226,12 +226,24 @@ val CHAOS_LEVELS = listOf(
 data class AnomalyDef(val id: String, val name: String, val desc: String, val apply: (GameState) -> Unit)
 
 val ANOMALIES = listOf(
-    AnomalyDef("anom_rain", "Acid Rain", "Weather becomes acid rain.") { s -> s.run?.weather = "acid" },
-    AnomalyDef("anom_emp", "EMP Fog", "Weather becomes EMP fog.") { s -> s.run?.weather = "emp" },
-    AnomalyDef("anom_blackout", "Blackout Surge", "Weather becomes blackout surge.") { s -> s.run?.weather = "blackout" },
-    AnomalyDef("anom_gates", "Gate Surge", "More gates spawn.") { s -> s.run?.gateBonus = 0.5 },
-    AnomalyDef("anom_elites", "Elite Swarm", "Elites spawn more often.") { s -> s.run?.eliteBonus = 0.5 },
-    AnomalyDef("anom_treasure", "Treasure Nodes", "Double score from gates.") { s -> s.run?.gateMult = 2.0 }
+    AnomalyDef("anom_rain", "Acid Rain", "Weather becomes acid rain.") { s ->
+        s.run?.let { it.weather = "acid"; it.weatherTimer = 28.0; it.weatherFxFlash = 0.7 }
+    },
+    AnomalyDef("anom_emp", "EMP Fog", "Weather becomes EMP fog.") { s ->
+        s.run?.let { it.weather = "emp"; it.weatherTimer = 28.0; it.weatherFxFlash = 0.8 }
+    },
+    AnomalyDef("anom_blackout", "Blackout Surge", "Weather becomes blackout surge.") { s ->
+        s.run?.let { it.weather = "blackout"; it.weatherTimer = 28.0; it.weatherFxFlash = 0.8 }
+    },
+    AnomalyDef("anom_gates", "Gate Surge", "More gates spawn (+50%, max +150%).") { s ->
+        s.run?.let { it.gateBonus = kotlin.math.min(1.5, it.gateBonus + 0.5) }
+    },
+    AnomalyDef("anom_elites", "Elite Swarm", "Elites spawn more often (+35%).") { s ->
+        s.run?.let { it.eliteBonus = kotlin.math.min(1.4, it.eliteBonus + 0.35) }
+    },
+    AnomalyDef("anom_treasure", "Treasure Nodes", "Gate score ×1.5 (max ×4.0).") { s ->
+        s.run?.let { it.gateMult = kotlin.math.min(4.0, it.gateMult * 1.5) }
+    }
 )
 
 data class ProphecyDef(val id: String, val name: String, val desc: String, val trigger: (RunState) -> Unit)

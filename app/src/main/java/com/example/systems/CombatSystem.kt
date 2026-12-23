@@ -290,13 +290,25 @@ object CombatSystem {
         updateHeat(state, dt, run.shotThisFrame, pools, bus)
         run.shotThisFrame = false
         run.momentum = clamp(run.momentum + (if (run.killsStreak > 0) dt * 10.0 else -dt * 5.0), 0.0, 100.0)
-        run.entropy = clamp(run.entropy + dt * 2.0, 0.0, 100.0)
+        val chaosLv = run.chaos?.level ?: 0
+        run.entropy = clamp(run.entropy + dt * (2.0 + chaosLv * 0.6), 0.0, 100.0)
 
         val prop = run.prophecy
         if (prop != null) {
             prop.timer -= dt
             if (prop.timer <= 0.0) {
                 prop.def.trigger(run)
+                run.entropy = clamp(run.entropy + 18.0, 0.0, 100.0)
+                pools.spawnShockwave(BridgeLanes.ROAD_CENTER_X, 130.0, 260.0, 0xFFFF66FFL, 3.5, 0.45)
+                pools.screenShake = max(pools.screenShake, 0.20)
+                pools.spawnCallout(
+                    BridgeLanes.ROAD_CENTER_X,
+                    168.0,
+                    "OMEN: ${prop.def.name.uppercase()}!",
+                    0xFFFF66FFL,
+                    1.45
+                )
+                AudioEngine.bassDrop()
                 bus.emit(GameEvent.ProphecyFired(prop.def.id))
                 run.prophecy = null
             }

@@ -27,18 +27,37 @@ object MetaSystem {
 
     fun rollAnomaly(state: GameState, pools: FxPools): AnomalyDef? {
         val run = state.run ?: return null
-        val a = ANOMALIES.random()
-        run.anomalies.add(a)
+        val candidates = ANOMALIES.filter { def ->
+            when (def.id) {
+                "anom_rain" -> run.weather != "acid"
+                "anom_emp" -> run.weather != "emp"
+                "anom_blackout" -> run.weather != "blackout"
+                else -> run.anomalies.none { it.id == def.id }
+            }
+        }
+        val a = if (candidates.isNotEmpty()) candidates.random() else ANOMALIES.random()
+        if (run.anomalies.none { it.id == a.id }) {
+            run.anomalies.add(a)
+            if (run.anomalies.size > 6) run.anomalies.removeAt(0)
+        }
         a.apply(state)
-        pools.spawnCallout(run.heroX, 160.0, "ANOMALY: ${a.name}", 0xFFFF66FFL, 1.3)
+        val chaosLv = run.chaos?.level ?: 0
+        run.entropy = com.example.engine.clamp(run.entropy + 12.0, 0.0, 100.0)
+        run.anomalyCooldown = kotlin.math.max(18.0, 32.0 - chaosLv * 3.0)
+        pools.spawnShockwave(BridgeLanes.ROAD_CENTER_X, 110.0, 160.0, 0xFFFF66FFL, 2.5, 0.35)
+        pools.screenShake = kotlin.math.max(pools.screenShake, 0.14)
+        pools.spawnCallout(BridgeLanes.ROAD_CENTER_X, 148.0, "ANOMALY: ${a.name}", 0xFFFF66FFL, 1.3)
         return a
     }
 
     fun rollProphecy(state: GameState, pools: FxPools): ProphecyDef? {
         val run = state.run ?: return null
+        if (run.prophecy != null) return null
         val p = PROPHECIES.random()
         run.prophecy = ActiveProphecy(p, 20.0)
-        pools.spawnCallout(run.heroX, 200.0, "PROPHECY: ${p.name}", 0xFFFFCC88L, 1.2)
+        val chaosLv = run.chaos?.level ?: 0
+        run.prophecyCooldown = kotlin.math.max(22.0, 40.0 - chaosLv * 4.0)
+        pools.spawnCallout(BridgeLanes.ROAD_CENTER_X, 192.0, "OMEN: ${p.name}", 0xFFFFCC88L, 1.25)
         return p
     }
 

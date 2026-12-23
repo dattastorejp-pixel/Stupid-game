@@ -198,18 +198,33 @@ object CompanionsSystem {
     ): Boolean {
         if (!c.alive || c.hp <= 0.0) return false
         val mods = DroneTreeSystem.computeModifiers(state)
-        val shielded = c.id == "bulwark" && c.shieldTimer > 0.25
+        val bulwarkShielded = c.id == "bulwark" && c.shieldTimer > 0.25
+        val hybridBuckler = c.id == "hybrid" && (c.fireFlash > 0.0 || c.shieldTimer > 0.0)
         val defMult = (1.0 - mods.defPct).coerceAtLeast(0.40)
-        val domeMult = if (shielded) (1.0 - (0.65 + mods.shieldMitigationBonus).coerceAtMost(0.85)) else 1.0
+        val domeMult = when {
+            bulwarkShielded -> (1.0 - (0.65 + mods.shieldMitigationBonus).coerceAtMost(0.85))
+            hybridBuckler -> (1.0 - (0.35 + mods.shieldMitigationBonus * 0.5).coerceAtMost(0.55))
+            else -> 1.0
+        }
         val dmg = max(1.0, rawDmg * defMult * domeMult)
         c.hp = (c.hp - dmg).coerceAtLeast(0.0)
         c.hitFlash = 0.24
-        if (shielded) {
-            pools.spawnParticles(c.x, c.y, 0xFF66FFFFL, 5, 130.0)
-            pools.spawnDamageNumber(c.x, c.y - 24.0, "SHIELD -${dmg.toInt()}", 0xFF66FFFFL, 0.95)
-        } else {
-            pools.spawnParticles(c.x, c.y, 0xFFFF6666L, 4, 120.0)
-            pools.spawnDamageNumber(c.x, c.y - 24.0, "-${dmg.toInt()}", 0xFFFF8888L, 0.95)
+        if (c.id == "hybrid" && !hybridBuckler && c.hp > 0.0) {
+            c.shieldTimer = 1.4
+        }
+        when {
+            bulwarkShielded -> {
+                pools.spawnParticles(c.x, c.y, 0xFF66FFFFL, 5, 130.0)
+                pools.spawnDamageNumber(c.x, c.y - 24.0, "SHIELD -${dmg.toInt()}", 0xFF66FFFFL, 0.95)
+            }
+            hybridBuckler -> {
+                pools.spawnParticles(c.x, c.y, 0xFFFF66FFL, 4, 125.0)
+                pools.spawnDamageNumber(c.x, c.y - 24.0, "BUCKLER -${dmg.toInt()}", 0xFFFF88FFL, 0.95)
+            }
+            else -> {
+                pools.spawnParticles(c.x, c.y, 0xFFFF6666L, 4, 120.0)
+                pools.spawnDamageNumber(c.x, c.y - 24.0, "-${dmg.toInt()}", 0xFFFF8888L, 0.95)
+            }
         }
         if (c.hp <= 0.0) {
             c.alive = false
@@ -397,34 +412,56 @@ object CompanionsSystem {
                                 (1.0 + comp.syncRate * 0.002) *
                                 aiDamageMult *
                                 critMult
-                            if (c.id == "gunner" || c.id == "scout") {
-                                val isScout = c.id == "scout"
+                            if (c.id == "gunner" || c.id == "scout" || c.id == "sniper" || c.id == "hybrid" || c.id == "orbital") {
                                 val p = pools.projectiles.acquire()
                                 if (p != null) {
-                                    val spawnX = c.x
-                                    val spawnY = c.y - 34.0
+                                    val spawnX = when (c.id) {
+                                        "sniper" -> c.x + 18.0
+                                        "hybrid" -> c.x - 18.0
+                                        else -> c.x
+                                    }
+                                    val spawnY = when (c.id) {
+                                        "orbital" -> c.y - 44.0
+                                        "sniper", "hybrid" -> c.y - 42.0
+                                        else -> c.y - 34.0
+                                    }
                                     val dx = nearest.x - spawnX
                                     val dy = nearest.y - spawnY
                                     val dist = max(1.0, hypot(dx, dy))
-                                    val spd = if (isScout) 740.0 else 680.0
+                                    val spd = when (c.id) {
+                                        "sniper" -> 980.0
+                                        "orbital" -> 820.0
+                                        "hybrid" -> 760.0
+                                        "scout" -> 740.0
+                                        else -> 680.0
+                                    }
                                     p.x = spawnX
                                     p.y = spawnY
                                     p.vx = (dx / dist) * spd
                                     p.vy = (dy / dist) * spd
                                     p.dmg = dmg
                                     p.elem = "physical"
-                                    p.pierce = mods.addPierce
+                                    p.pierce = mods.addPierce + if (c.id == "sniper") 1 else 0
                                     p.chain = mods.addChain
                                     p.echo = 0
                                     p.owner = "player"
                                     p.life = 2.0
-                                    p.radius = 12.0
-                                    p.colorHex = if (isScout) 0xFFFFFF66L else 0xFFC77DFFL
-                                    p.aoe = 0.0
+                                    p.radius = when (c.id) {
+                                        "orbital" -> 15.0
+                                        "sniper" -> 13.0
+                                        else -> 12.0
+                                    }
+                                    p.colorHex = when (c.id) {
+                                        "sniper", "orbital" -> 0xFF66FFFFL
+                                        "hybrid" -> 0xFFFF66FFL
+                                        "scout" -> 0xFFFFFF66L
+                                        else -> 0xFFC77DFFL
+                                    }
+                                    p.aoe = if (c.id == "orbital") 68.0 else 0.0
                                     p.hitSet.clear()
-                                    p.sourceWeapon = if (isScout) "scout" else "gunner"
+                                    p.sourceWeapon = c.id
                                     p.sourceEnemy = null
-                                    p.spriteKind = if (isScout) "scout" else "gunner"
+                                    p.spriteKind = if (c.id == "hybrid") "gunner" else c.id
                                     p.scavengeOnKill = (c.ai == "Scavenge")
                                 }
                             } else {
@@ -433,7 +470,12 @@ object CompanionsSystem {
                                     state.idle.resources.raw += max(1.0, nearest.xp * 0.25 * (1.0 + mods.scavengeBonusMult))
                                 }
                             }
-                            c.fireFlash = if (c.id == "scout") 0.42 else 0.20
+                            c.fireFlash = when (c.id) {
+                                "orbital" -> 0.50
+                                "sniper", "hybrid" -> 0.46
+                                "scout" -> 0.42
+                                else -> 0.20
+                            }
                             val rateDivisor = (1.0 + mods.rateMult).coerceAtLeast(1.0)
                             c.fireCd = ((if (c.rate > 0) c.rate else 1.0) * (1.0 - comp.syncRate * 0.003)) / rateDivisor
                         } else {
