@@ -380,6 +380,7 @@ object BridgeSystem {
             p.sourceEnemy = null
             p.spriteKind = ""
             p.scavengeOnKill = false
+            p.companionDamage = false
         }
         h.heat += arch.heat * heatMult
         run.shotThisFrame = true
@@ -708,6 +709,7 @@ object BridgeSystem {
                     p.sourceEnemy = e
                     p.spriteKind = ""
                     p.scavengeOnKill = false
+                    p.companionDamage = false
                 }
             }
             if (e.isBoss && e.phase == 1 && e.hp < e.maxHp * 0.5) {
