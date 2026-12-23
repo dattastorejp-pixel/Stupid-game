@@ -495,7 +495,9 @@ object CompanionsSystem {
             if (g.timer <= 0.0) {
                 g.timer = 3.0
                 val e = findNearestEnemy(run.heroX, pools)
-                if (e != null) CombatSystem.damageEnemy(state, e, g.dmg, g.elem, pools, bus)
+                if (e != null) {
+                    CombatSystem.damageEnemy(state, e, g.dmg, g.elem, pools, bus, applyHeroModifiers = false)
+                }
             }
         }
 
