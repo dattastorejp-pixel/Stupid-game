@@ -501,7 +501,6 @@ object CompanionsSystem {
 
         for (c in comp.roster) {
             if (c.id == "scout" && !c.evolved && c.bond >= 60.0) {
-                c.evolved = true
                 val roll = Random.nextDouble()
                 val evolution = when {
                     roll < 0.33 -> "Striker"
